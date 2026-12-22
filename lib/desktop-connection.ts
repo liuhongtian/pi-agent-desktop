@@ -41,7 +41,9 @@ export function useDesktopConnection(enabled = true): {
       });
       if (stoppedRef.current || probeControllerRef.current !== controller) return null;
       if (res.status === 401 && window.__PI_REMOTE_WORKSPACE__) {
-        window.location.reload(); // The remote server redirects expired sessions to login.
+        // Keep the selected session and message anchor across reauthentication.
+        const next = "/" + window.location.search + window.location.hash;
+        window.location.replace("/login?" + new URLSearchParams({ next }));
         return null;
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

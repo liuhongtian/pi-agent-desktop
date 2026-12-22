@@ -11,7 +11,15 @@ const { outputFiles } = await build({
       import {createRoot} from "react-dom/client";
       import {I18nProvider} from "./hooks/useI18n";
       import {RemoteWorkspaceSection} from "./components/RemoteWorkspaceSection";
-      createRoot(document.getElementById("root")).render(<I18nProvider><RemoteWorkspaceSection /></I18nProvider>);
+      import {useDesktopConnection} from "./lib/desktop-connection";
+      function RemoteWindow() {
+        const {state, retry} = useDesktopConnection();
+        return <><output>{state}</output><button onClick={retry}>Retry</button></>;
+      }
+      createRoot(document.getElementById("root")).render(<I18nProvider>
+        <RemoteWorkspaceSection />
+        {window.__PI_REMOTE_WORKSPACE__ && <RemoteWindow />}
+      </I18nProvider>);
     `,
   },
   bundle: true, write: false, jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' },
@@ -63,6 +71,53 @@ try {
     await page.close();
     console.log("Remote settings passed at", width);
   }
+
+  const remote = await browser.newPage();
+  remote.setDefaultTimeout(5000);
+  const calls = [];
+  await remote.exposeFunction("recordCommand", command => calls.push(command));
+  await remote.addInitScript(() => {
+    window.__PI_REMOTE_WORKSPACE__ = true;
+    window.__TAURI_INTERNALS__ = { invoke: window.recordCommand };
+  });
+  let status = 200;
+  let loads = 0;
+  await remote.route("**/*", route => {
+    const url = new URL(route.request().url());
+    assert.equal(url.origin, "https://pi.example");
+    if (url.pathname === "/api/home") return route.fulfill({ status, json: {} });
+    if (url.pathname === "/login") return route.fulfill({ contentType: "text/html", body: "Login" });
+    if (url.pathname === "/app.js") return route.fulfill({ contentType: "text/javascript", body: outputFiles[0].text });
+    if (url.pathname !== "/") return route.abort();
+    loads++;
+    return route.fulfill({ contentType: "text/html", body: '<div id="root"></div><script src="/app.js"></script>' });
+  });
+  const sessionUrl = "https://pi.example/?session=abc#message";
+  await remote.goto(sessionUrl);
+  const waitState = state => remote.waitForFunction(expected => document.querySelector("output")?.textContent === expected, state);
+  await waitState("online");
+  assert.equal(await remote.getByLabel("Server address").count(), 0);
+  status = 503;
+  const check = () => remote.evaluate(() => window.dispatchEvent(new Event("online")));
+  await check();
+  await waitState("checking");
+  await check();
+  await waitState("offline");
+  const retry = remote.getByRole("button", { name: "Retry" });
+  await retry.click();
+  await waitState("offline");
+  assert.equal(loads, 1);
+  status = 200;
+  await Promise.all([remote.waitForEvent("load"), retry.click()]);
+  await waitState("online");
+  assert.equal(remote.url(), sessionUrl);
+  assert.equal(loads, 2);
+  status = 401;
+  await check();
+  await remote.waitForURL("**/login?*");
+  assert.equal(new URL(remote.url()).searchParams.get("next"), "/?session=abc#message");
+  assert.deepEqual(calls, []);
+  console.log("Remote retry and reauthentication passed without native commands");
 } finally {
   await browser.close();
 }
