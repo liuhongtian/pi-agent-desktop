@@ -30,6 +30,9 @@ func TestRoutes(t *testing.T) {
 	servers := map[string]string{}
 	for _, user := range []string{"alice", "bob"} {
 		backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("X-Prerender-Revalidate") != "" {
+				t.Error("internal revalidation header forwarded")
+			}
 			if r.Host != user+".pi.test" || r.Header.Get("X-Forwarded-Proto") != "https" || r.Header.Get("X-Pi-Desktop-Token") != "" || r.Header.Get("X-Pi-Relay-Mark") != "" {
 				t.Error("untrusted headers")
 			}
@@ -53,6 +56,7 @@ func TestRoutes(t *testing.T) {
 		r.Header.Set("Origin", origin)
 		r.Header.Set("Cookie", browserCookie+"=alice; pi_web_session=bob")
 		r.Header.Set("X-Pi-Desktop-Token", "unused")
+		r.Header.Set("X-Prerender-Revalidate", "unused")
 		r.Header.Set("X-Pi-Relay-Mark", "unused")
 		r.Header.Set("X-Forwarded-Host", "bob.pi.test")
 		w := httptest.NewRecorder()

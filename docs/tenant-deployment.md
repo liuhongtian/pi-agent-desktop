@@ -4,12 +4,13 @@
 
 ## 首次部署
 
-准备 Node.js 22.19+、Docker Engine、Docker Compose v2 或更新版本。使用 Docker 自动分配的 IPv4 网桥，保留默认首个可用地址作为宿主网关。在独立部署目录检出本分支，在仓库根目录运行下列命令。镜像构建在 Docker 内进行。
+准备 Node.js 22.19+、Docker Engine 和支持 `interface_name` 的 Docker Compose 2.36+。在仓库根目录运行以下命令。已有对应版本的运行镜像时可以跳过第一行。更新本分支后需要重新构建 Go 网关。
 
 ```sh
 docker build -t pi-tenant-runtime:local .
 docker build -t pi-tenant-gateway:local deploy/tenants/gateway
-npm run tenants -- init pi.example.com
+docker pull caddy:2-alpine
+npm run tenants -- init pi.test local
 npm run tenants -- add alice
 npm run tenants -- add bob
 npm run tenants -- check
@@ -19,7 +20,34 @@ npm run tenants -- status
 
 `init` 只执行一次。每次 `add` 会输出该用户的 HTTPS 地址和随机密码，请通过安全渠道交付，避免将终端输出写入共享日志。管理员文件 `~/.pi-tenant-data/accounts.json` 含明文实例密码和 Compose 项目 ID，限制为部署账号可读，并与数据卷一起加密备份。Docker 管理员和实例内的进程能读取该实例的环境变量。不要复用个人密码或将组织级密钥放入运行环境。
 
-将 `*.pi.example.com` 指向主机上的 HTTPS 入口，配置受信任的通配符证书。只有网关向主机回环地址发布端口。以下示例适用于主机上的 Nginx，替换域名和证书路径。
+## 选择 HTTPS 入口
+
+| 模式 | 监听地址 | 证书与用途 |
+| --- | --- | --- |
+| `local`（新建默认） | 127.0.0.1 的 80、443 | Caddy 内部 CA，用于本机试用 |
+| `public` | 所有接口的 80、443 | Caddy 为启用的具体域名申请和续期公共证书 |
+| `external` | 127.0.0.1 的 30880 | 由已有 Nginx 等终止 TLS，兼容旧部署 |
+
+内置 Caddy 只连接入口网络，Go 网关仅在此网络接受请求。用户容器各自使用独立网桥。生成的站点列表只含已启用的账号，Caddy 的证书和私钥保存在独立的 `caddy-data` 卷。不要将该卷挂到用户容器。停用全部账号时不启动 Caddy，保留证书卷。
+
+### 本机试用
+
+将 `alice.pi.test` 和 `bob.pi.test` 通过本地 DNS 或 hosts 指向 `127.0.0.1`。不要使用 `.localhost` 作为容器后端域名。启动后，在 PowerShell 中导出此部署的 CA 公钥证书。
+
+```powershell
+node scripts/tenants.mjs ca | Set-Content -Encoding ascii "$HOME/pi-local-ca.crt"
+$env:NODE_EXTRA_CA_CERTS = "$HOME/pi-local-ca.crt"
+```
+
+仅在确认该 CA 由自己控制且妥善保护其私钥后，才将其加入 WebView 所使用的系统信任库。信任根证书会扩大整个系统的信任范围，试用结束后移除它。完全退出桌面端并从上述终端重新启动，让本机 Node 探测进程也能读取 CA。连接 `https://alice.pi.test` 或 `https://bob.pi.test`。只想自动验证的用户可直接运行文末的 `--https` 测试，无需改动 hosts 或信任库。
+
+### 公共域名
+
+部署前将用户域名的 DNS 指向服务器，确保 80 和 443 可达且未被占用。全新部署将初始化命令改为 `npm run tenants -- init pi.example.com public`，替换成自己控制的域名。Caddy 根据具体账号分别签发证书，无需通配符证书。公开 DNS 和证书透明度日志可能披露账号名。根据组织网络策略限制访问， HTTPS 本身不提供容器隔离。参阅 [Caddy 自动 HTTPS](https://caddyserver.com/docs/automatic-https)。
+
+### 已有部署
+
+没有 `https` 字段的旧配置沿用 `external`。迁移前先重新构建网关并释放 80、443 端口，确认域名符合目标模式，执行 `npm run tenants -- https public` 或 `npm run tenants -- https local`，再运行 `check` 和 `apply`。回退使用 `npm run tenants -- https external` 后再 `apply`。以下 Nginx 示例仅适用于 `external`，保留 Docker 网桥首个可用 IPv4 作为宿主网关。
 
 ```nginx
 server {
@@ -67,6 +95,7 @@ go -C deploy/tenants/gateway test ./...
 docker build -t pi-tenant-gateway:phase2-test deploy/tenants/gateway
 node e2e/tenant-isolation.mjs
 node e2e/tenant-isolation.mjs --pi
+node e2e/tenant-isolation.mjs --https
 ```
 
-Docker 测试使用随机项目和临时卷，退出时仅清理测试项目。默认使用 Alpine 测试服务，带 `--pi` 使用预先构建的 `pi-tenant-runtime:local` 镜像并检查真实登录、跨用户会话拒绝和旧凭证失效。上线前还需从桌面端通过实际 HTTPS 入口验证两位用户的会话、同名文件和流式回复。
+Docker 测试使用随机项目和临时卷，退出时仅清理测试项目。默认使用 Alpine 测试服务，带 `--pi` 使用预先构建的 `pi-tenant-runtime:local` 镜像并检查真实登录、跨用户会话拒绝和旧凭证失效。`--https` 通过本机随机端口和临时 CA 验证完整 Caddy 链路。上线前还需从桌面端通过实际域名验证两位用户的会话、同名文件和流式回复。

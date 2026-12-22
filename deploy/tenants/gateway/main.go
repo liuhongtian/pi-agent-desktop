@@ -29,7 +29,8 @@ func gateway(routes map[string]string) http.Handler {
 				p.Out.Header.Set("X-Forwarded-Proto", "https")
 				for key := range p.Out.Header {
 					lower := strings.ToLower(key)
-					if strings.HasPrefix(lower, "x-pi-") || strings.HasPrefix(lower, "tailscale-") || strings.HasPrefix(lower, "x-middleware-") {
+					if strings.HasPrefix(lower, "x-pi-") || strings.HasPrefix(lower, "tailscale-") ||
+						strings.HasPrefix(lower, "x-middleware-") || strings.HasPrefix(lower, "x-prerender-") {
 						p.Out.Header.Del(key)
 					}
 				}
@@ -112,5 +113,28 @@ func main() {
 		log.Fatal(err)
 	}
 	server := &http.Server{Addr: "0.0.0.0:8080", Handler: hostOnly(gateway(routes), addrs), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second}
+	// Caddy is the only other service on ingress. No port is published on
+	// this gateway in that mode. Never fall back to listening on user bridges.
+	if name := os.Getenv("PI_INGRESS_INTERFACE"); name != "" {
+		iface, err := net.InterfaceByName(name)
+		if err != nil {
+			log.Fatal(err)
+		}
+		addresses, err := iface.Addrs()
+		if err != nil {
+			log.Fatal(err)
+		}
+		server.Addr = ""
+		for _, address := range addresses {
+			if subnet, ok := address.(*net.IPNet); ok && subnet.IP.To4() != nil {
+				server.Addr = net.JoinHostPort(subnet.IP.String(), "8080")
+				server.Handler = gateway(routes)
+				break
+			}
+		}
+		if server.Addr == "" {
+			log.Fatal("No IPv4 address on ingress")
+		}
+	}
 	log.Fatal(server.ListenAndServe())
 }

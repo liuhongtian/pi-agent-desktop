@@ -19,9 +19,36 @@ function validateDomain(domain) {
   }
 }
 
-export function initialState(domain) {
+export function initialState(domain, https = "local") {
   validateDomain(domain);
-  return { domain, project: "pi-tenants-" + randomBytes(6).toString("hex"), users: [] };
+  if (!["local", "public", "external"].includes(https)) throw new Error("Expected local, public or external");
+  return { domain, https, project: "pi-tenants-" + randomBytes(6).toString("hex"), users: [] };
+}
+
+// Give the CLI a writable manifest directory on tmpfs so it can rotate Next's
+// preview secrets at every start. Keep all large assets on the read-only image.
+const launch = `dir=$(mktemp -d /tmp/pi.XXXXXXXX)
+cp -a /app/bin "$dir/"
+ln -s /app/node_modules /app/lib /app/public /app/package.json /app/next.config.ts "$dir/"
+mkdir "$dir/.next"
+ln -s /app/.next/* "$dir/.next/"
+cd "$dir"
+exec node bin/pi-web.js`.replaceAll("$", "$$$$");
+
+function caddyfile(hosts, local) {
+  return `{
+\tadmin off
+\tpersist_config off
+\tskip_install_trust
+\tservers {
+\t\tstrict_sni_host on
+\t}
+}
+
+${hosts.join(", ")} {
+${local ? "\ttls internal\n" : ""}\treverse_proxy gateway:8080
+}
+`;
 }
 
 export function changeAccount(state, action, name) {
@@ -44,6 +71,9 @@ export function changeAccount(state, action, name) {
 
 export function composePlan(state) {
   validateDomain(state.domain);
+  // Existing installations use a host-managed TLS endpoint.
+  const https = state.https ?? "external";
+  if (!["local", "public", "external"].includes(https)) throw new Error("Invalid HTTPS mode");
   if (!/^pi-tenants-[a-f0-9]{12}$/.test(state.project)) throw new Error("Invalid project ID");
   const routes = {};
   const services = {};
@@ -68,6 +98,7 @@ export function composePlan(state) {
     networks[service] = { driver: "bridge" };
     services[service] = {
       ...common, image: "pi-tenant-runtime:local", user: "1000:1000", init: true,
+      command: ["sh", "-ec", launch],
       networks: [service], cpus: 2, mem_limit: "2g", pids_limit: 256,
       tmpfs: ["/tmp:size=256m,mode=1777", "/app/.next/cache:size=128m,uid=1000,gid=1000"],
       volumes: [service + "-home:/home/node", service + "-work:/workspace"],
@@ -86,37 +117,65 @@ export function composePlan(state) {
     environment: { PI_ROUTES: JSON.stringify(routes) },
   };
   networks.ingress = { driver: "bridge" };
-  return { name: state.project, services, networks, volumes };
+  const plan = { name: state.project, services, networks, volumes };
+  if (https === "external") return plan;
+  const gateway = services.gateway;
+  delete gateway.ports;
+  gateway.networks = Object.fromEntries(gateway.networks.map(n => [n, n === "ingress" ? { interface_name: "ingress0" } : {}]));
+  gateway.environment.PI_INGRESS_INTERFACE = "ingress0";
+  volumes["caddy-data"] = {};
+  const hosts = Object.keys(routes);
+  if (hosts.length) {
+    const local = https === "local";
+    const content = caddyfile(hosts, local);
+    services.caddy = {
+      ...common, image: "caddy:2-alpine", networks: ["ingress"], depends_on: ["gateway"],
+      cap_add: ["NET_BIND_SERVICE"], mem_limit: "256m", pids_limit: 128,
+      ports: [80, 443].map(p => (local ? "127.0.0.1:" : "") + p + ":" + p),
+      volumes: ["caddy-data:/data"], tmpfs: ["/config", "/tmp"],
+      // Compose can't mount inline configs on a read-only service.
+      environment: { PI_CADDYFILE: content },
+      entrypoint: ["sh", "-ec"],
+      command: ['printf "%s" "$$PI_CADDYFILE" > /config/Caddyfile; exec caddy run --config /config/Caddyfile --adapter caddyfile'],
+    };
+  }
+  return plan;
 }
 
-function main([action, arg]) {
+function main([action, arg, mode]) {
   if (!action || action === "--help") {
-    console.log("npm run tenants -- init <domain> | add|enable|disable|rotate <user> | list | check | apply | status");
+    console.log("npm run tenants -- init <domain> [local|public|external] | https <mode> | ca | add|enable|disable|rotate <user> | list | check | apply | status");
     return;
   }
   if (action === "init") {
     mkdirSync(stateDir, { recursive: true, mode: 0o700 });
-    writeFileSync(file, JSON.stringify(initialState(arg)), { flag: "wx", mode: 0o600 });
+    writeFileSync(file, JSON.stringify(initialState(arg, mode)), { flag: "wx", mode: 0o600 });
     return;
   }
   const state = JSON.parse(readFileSync(file, "utf8"));
   if (action === "list") {
+    console.log("HTTPS:", state.https ?? "external");
     for (const user of state.users) console.log(user.name, user.enabled ? "enabled" : "disabled", "https://" + user.name + "." + state.domain);
     return;
   }
-  if (["add", "enable", "disable", "rotate"].includes(action)) {
-    changeAccount(state, action, arg);
+  if (["add", "enable", "disable", "rotate", "https"].includes(action)) {
+    if (action === "https") {
+      if (!arg) throw new Error("Expected local, public or external");
+      state.https = arg;
+    } else changeAccount(state, action, arg);
     composePlan(state);
     const tmp = file + "." + randomBytes(8).toString("hex");
     writeFileSync(tmp, JSON.stringify(state), { flag: "wx", mode: 0o600 });
     renameSync(tmp, file);
-    if (action !== "disable") console.log("https://" + arg + "." + state.domain, state.users.find(u => u.name === arg).password);
+    if (action !== "disable" && action !== "https") console.log("https://" + arg + "." + state.domain, state.users.find(u => u.name === arg).password);
     console.log("Pending changes. Run npm run tenants -- apply to enforce.");
     return;
   }
-  const args = action === "apply" ? ["up", "-d", "--pull", "never", "--remove-orphans"] :
+  if (action === "ca" && state.https !== "local") throw new Error("CA export requires local mode");
+  const args = action === "ca" ? ["exec", "-T", "caddy", "cat", "/data/caddy/pki/authorities/local/root.crt"] :
+    action === "apply" ? ["up", "-d", "--pull", "never", "--remove-orphans"] :
     action === "check" ? ["config", "--quiet"] : action === "status" ? ["ps"] : null;
-  if (!args) throw new Error("Expected init, add, list, disable, enable, rotate, check, apply or status");
+  if (!args) throw new Error("Unknown action. Run npm run tenants -- --help");
   const plan = composePlan(state);
   const result = spawnSync("docker", ["compose", "-p", state.project, "-f", "-", ...args], {
     cwd: root, input: JSON.stringify(plan), stdio: ["pipe", "inherit", "inherit"],
