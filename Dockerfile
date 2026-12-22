@@ -31,11 +31,14 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY --from=build --chown=node:node /app/bin ./bin
+COPY --from=build --chown=node:node /app/lib/browser-open.js ./lib/browser-open.js
 COPY --from=build --chown=node:node /app/.next ./.next
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/next.config.ts /app/package.json ./
 USER node
+# Verify the CLI and its runtime imports before publishing the image.
+RUN node bin/pi-web.js --help > /dev/null
 
 EXPOSE 30141
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

@@ -47,7 +47,8 @@ function api(port, user, path, { password, cookie } = {}) {
 async function check(user, expected) {
   const port = Number(compose("port", "gateway", "8080").split(":").at(-1));
   if (realPi) {
-    for (let attempt = 0; attempt < 60; attempt++) {
+    const deadline = Date.now() + 60_000;
+    while (Date.now() < deadline) {
       const probe = await api(port, user, "/api/web-auth").catch(() => null);
       if (probe?.status === 421 && expected === 421) return;
       if (probe?.status === 200 && expected !== 421) {
@@ -60,6 +61,7 @@ async function check(user, expected) {
       }
       await wait(500);
     }
+    console.error(compose("logs", "--tail", "15"));
     throw new Error("Unexpected Pi Web availability for " + user);
   }
   let result;
