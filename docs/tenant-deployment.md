@@ -2,6 +2,26 @@
 
 适合由同一组织管理的 Linux Docker 主机。管理员在主机上维护账号，每个账号对应一个固定子域名、一个 Pi Web 容器、一个私有桥接网络、两个持久卷。网关根据域名选择实例，实例使用 Pi Web 原有的密码认证、限流和会话校验。没有开放注册或共享管理员密码。
 
+## 可视化用户管理
+
+在运行 Docker 的主机上，使用部署账号从仓库根目录启动管理页。
+
+```sh
+npm run tenants -- admin
+```
+
+在浏览器里打开终端输出的完整管理链接。每次启动都会生成新的管理凭证，链接仅供管理员使用。管理服务只监听 `127.0.0.1:30883`，与 Pi Web 和 Caddy 分开运行。远程服务器可在本机使用 SSH 转发，再打开终端给出的原始链接。
+
+```sh
+ssh -N -L 127.0.0.1:30883:127.0.0.1:30883 admin@your-server
+```
+
+- 已有部署会直接显示用户列表、连接地址和容器运行状态。首次使用可在页面初始化本机模式。要提供公网入口，先按下文用命令行选择域名和 HTTPS 模式。
+- 点击「新增用户」，输入用户名并复制本次生成的登录信息。关闭弹窗后页面不会再显示密码。遗失密码时使用「重置密码」。
+- 点击「应用配置」并确认，才会将全部已保存的变更同步到 Docker。应用前需要完成下文的镜像准备。停用会停止对应用户的任务，恢复会保留原数据并生成新密码。点击「刷新状态」查看启动结果。
+- 管理页和命令行使用同一份配置。不要在应用期间通过另一个进程修改配置。旧部署首次打开时，如页面不能确认上次应用的配置，会提示重新核对。
+- 在终端按 Ctrl+C 关闭管理服务。用户容器会继续运行。请勿向普通用户转发管理链接，也不要将管理端口通过公共反向代理发布。
+
 ## 首次部署
 
 准备 Node.js 22.19+、Docker Engine 和支持 `interface_name` 的 Docker Compose 2.36+。在仓库根目录运行以下命令。已有对应版本的运行镜像时可以跳过第一行。更新本分支后需要重新构建 Go 网关。
@@ -96,6 +116,9 @@ docker build -t pi-tenant-gateway:phase2-test deploy/tenants/gateway
 node e2e/tenant-isolation.mjs
 node e2e/tenant-isolation.mjs --pi
 node e2e/tenant-isolation.mjs --https
+node --test scripts/tenant-admin.test.mjs
+node e2e/tenant-admin.mjs
+node e2e/tenant-admin.mjs --docker
 ```
 
 Docker 测试使用随机项目和临时卷，退出时仅清理测试项目。默认使用 Alpine 测试服务，带 `--pi` 使用预先构建的 `pi-tenant-runtime:local` 镜像并检查真实登录、跨用户会话拒绝和旧凭证失效。`--https` 通过本机随机端口和临时 CA 验证完整 Caddy 链路。上线前还需从桌面端通过实际域名验证两位用户的会话、同名文件和流式回复。

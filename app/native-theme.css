@@ -12406,3 +12406,110 @@ html.dark .artifacts-thumb[data-tone="data"] { --tone: #4fc1d6; }
 .sidebar-project-tree-group:has([data-project-drop="after"]) {
   box-shadow: inset 0 -2px var(--accent);
 }
+
+/* Deployment host user administration */
+.tenant-admin {
+  min-height: 100dvh;
+  --paper: #fff;
+  --canvas: #f5f6f8;
+  --line: #dde1e7;
+  --ink: #1c232d;
+  --muted: #606977;
+  --brand: #116450;
+  --tint: #e4f4ee;
+  --alert: #b13335;
+  color-scheme: light dark;
+  font: 14px/1.6 system-ui, "Microsoft YaHei", sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+  margin: 0;
+  height: auto;
+  overflow: auto;
+}
+@media (prefers-color-scheme: dark) {
+  .tenant-admin {
+    --paper: #1d232b;
+    --canvas: #14181e;
+    --line: #38404c;
+    --ink: #e8ecf1;
+    --muted: #a4aebb;
+    --brand: #85d9bb;
+    --tint: #203e37;
+    --alert: #ff9792;
+  }
+}
+.tenant-admin * { box-sizing: border-box; }
+.tenant-admin [hidden] { display: none !important; }
+.tenant-admin header { background: var(--paper); border-bottom: 1px solid var(--line); }
+.tenant-admin :is(header > div, main) { width: min(1050px, 93%); margin: auto; }
+.tenant-admin :is(header > div, .ta-title, .ta-tools, .ta-user, .ta-actions, footer, #filters) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tenant-admin header > div { height: 64px; }
+.tenant-admin header strong { font-size: 17px; letter-spacing: -.4px; }
+.tenant-admin header span { margin-left: 8px; padding-left: 18px; border-left: 1px solid var(--line); color: var(--muted); }
+.tenant-admin b { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--brand); background: var(--tint); flex: none; }
+.tenant-admin header b { font: bold 25px/1 Georgia, serif; border-radius: 10px; background: var(--brand); color: var(--paper); }
+.tenant-admin main { padding: 38px 0 60px; }
+.tenant-admin h1 { font-size: 26px; margin: 0 auto 0 0; }
+.tenant-admin h2 { font-size: 19px; margin: 0 0 12px; overflow-wrap: anywhere; }
+.tenant-admin p { margin: 10px 0 20px; font-size: 13px; color: var(--muted); }
+.tenant-admin :is(input, button) {
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 8px;
+  padding: 7px 13px;
+  min-height: 36px;
+}
+.tenant-admin button { cursor: pointer; font-weight: 500; }
+.tenant-admin button:hover { border-color: var(--brand); }
+.tenant-admin button:disabled { opacity: .5; cursor: wait; }
+.tenant-admin :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.tenant-admin button.primary { background: var(--brand); color: var(--paper); border-color: transparent; }
+.tenant-admin .danger, .tenant-admin [role="alert"] { color: var(--alert); }
+.tenant-admin :is(.ta-system, .ta-list, #init, dialog) {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.tenant-admin .ta-system { display: grid; grid-template-columns: 1.2fr 1fr 1fr auto; gap: 18px; align-items: center; padding: 20px 24px; }
+.tenant-admin small { display: block; font-size: 12px; color: var(--muted); }
+.tenant-admin .ta-system strong { display: block; font-size: 15px; margin-top: 3px; }
+.tenant-admin .ta-tools { justify-content: space-between; margin: 26px 0 12px; }
+.tenant-admin #filters { gap: 3px; }
+.tenant-admin :is(#filters, .ta-actions) button { background: transparent; border-color: transparent; padding: 5px 9px; }
+.tenant-admin #filters [aria-pressed="true"] { background: var(--paper); border-color: var(--line); font-weight: 600; }
+.tenant-admin :is(#filters, .ta-actions) button:hover { background: var(--tint); }
+.tenant-admin .ta-row { display: grid; grid-template-columns: minmax(0, 2fr) 1fr 1fr 236px; padding: 16px 22px; gap: 10px; align-items: center; border-top: 1px solid var(--line); }
+.tenant-admin .ta-heading { border: 0; padding-block: 12px; color: var(--muted); font-size: 12px; }
+.tenant-admin .ta-heading span:last-child { text-align: right; padding-right: 10px; }
+.tenant-admin .ta-actions { justify-content: flex-end; gap: 0; }
+.tenant-admin .ta-row > span { color: var(--muted); font-size: 13px; }
+.tenant-admin .ta-row > .ta-on { color: var(--brand); }
+.tenant-admin .ta-row > .danger { color: var(--alert); }
+.tenant-admin .ta-on::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; background: currentColor; border-radius: 50%; }
+.tenant-admin .ta-empty { text-align: center; padding: 54px 16px; }
+.tenant-admin #init { max-width: 540px; padding: 26px; }
+.tenant-admin dialog { color: var(--ink); padding: 24px; width: min(420px, 93%); }
+.tenant-admin dialog::backdrop { background: rgb(5 13 21 / 44%); }
+.tenant-admin form input { display: block; margin: 6px 0 12px; width: 100%; }
+.tenant-admin footer { justify-content: flex-end; margin-top: 24px; }
+@media (max-width: 760px) {
+  .tenant-admin .ta-title { flex-wrap: wrap; gap: 6px; }
+  .tenant-admin h1 { font-size: 21px; }
+  .tenant-admin .ta-system, .tenant-admin .ta-row { grid-template-columns: 1fr 1fr; padding: 16px; }
+  .tenant-admin .ta-heading { display: none; }
+  .tenant-admin .ta-tools { align-items: stretch !important; flex-direction: column; }
+  .tenant-admin .ta-system strong { font-size: 13px; }
+  .tenant-admin #search { width: 100%; }
+  .tenant-admin .ta-user, .tenant-admin .ta-actions { grid-column: 1 / -1; }
+  .tenant-admin .ta-row:first-child { border: 0; }
+  .tenant-admin .ta-actions { justify-content: flex-start; flex-wrap: wrap; }
+  .tenant-admin main { padding-top: 22px; }
+}

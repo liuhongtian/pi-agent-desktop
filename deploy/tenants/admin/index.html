@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>用户管理 · Pi Agent</title>
+  <link rel="stylesheet" href="/theme.css">
+  <script type="module" src="/admin.js"></script>
+</head>
+<body class="tenant-admin">
+  <header><div><b>π</b><strong>Pi Agent</strong><span>部署管理</span></div></header>
+  <main>
+    <div class="ta-title">
+      <h1>用户管理</h1>
+      <button id="refresh">刷新状态</button>
+      <button class="primary" id="add" hidden>＋ 新增用户</button>
+    </div>
+    <p id="message" role="status">正在读取配置…</p>
+    <p id="error" role="alert" hidden></p>
+    <form id="init" hidden>
+      <h2>初始化本机部署</h2>
+      <p>使用 Caddy 本地 HTTPS，仅监听本机 80 和 443 端口。创建用户后，点击「应用配置」启动服务。</p>
+      <label for="domain">工作区根域名</label>
+      <input id="domain" required value="pi.test" maxlength="220" autocomplete="off" spellcheck="false">
+      <p>例如 alice.pi.test。请为用户地址配置本机 DNS 或 hosts，并信任本次部署的 CA。</p>
+      <button class="primary">初始化</button>
+    </form>
+    <section id="panel" hidden>
+      <div class="ta-system">
+        <div><small>工作区域名</small><strong id="site"></strong></div>
+        <div><small>HTTPS 入口</small><strong id="https"></strong></div>
+        <div><small>Pi 网关</small><strong id="gateway"></strong></div>
+        <button id="apply">应用配置</button>
+      </div>
+      <div class="ta-tools">
+        <div id="filters" role="group" aria-label="账号状态">
+          <button data-filter="all" aria-pressed="true">全部</button>
+          <button data-filter="enabled" aria-pressed="false">已启用</button>
+          <button data-filter="disabled" aria-pressed="false">已停用</button>
+        </div>
+        <input id="search" type="search" placeholder="搜索用户名或地址" aria-label="搜索用户">
+      </div>
+      <div class="ta-list">
+        <div class="ta-row ta-heading"><span>用户与连接地址</span><span>账号配置</span><span>容器状态</span><span>操作</span></div>
+        <div id="rows"></div>
+      </div>
+      <p>账号配置保存在部署主机。停用会停止该用户的任务，保留个人数据卷。恢复账号时会生成新密码。</p>
+    </section>
+  </main>
+  <dialog aria-labelledby="title">
+    <form id="editor" autocomplete="off">
+      <h2 id="title"></h2>
+      <p id="hint"></p>
+      <div id="fields">
+        <label for="username">用户名</label>
+        <input id="username" maxlength="32" placeholder="alice" autocapitalize="none" spellcheck="false">
+        <p id="preview"></p>
+      </div>
+      <div id="secret" hidden>
+        <label for="password">新密码</label>
+        <input id="password" type="password" readonly autocomplete="new-password">
+        <button type="button" id="reveal">显示</button>
+        <button type="button" id="copy">复制登录信息</button>
+      </div>
+      <p role="alert" id="dialogError" hidden></p>
+      <footer><button id="cancel" type="button">取消</button><button class="primary" id="confirm">确认</button></footer>
+    </form>
+  </dialog>
+</body>
+</html>

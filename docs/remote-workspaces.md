@@ -2,6 +2,8 @@
 
 ## 连接
 
+管理员在部署主机上运行 `npm run tenants -- admin`，打开终端中的[用户管理页面](tenant-deployment.md#可视化用户管理)，创建用户并应用配置。桌面端使用该用户的工作区地址和密码登录。管理链接只供管理员使用。
+
 1. 多人使用同一台服务器时，按[多用户部署说明](tenant-deployment.md)创建个人实例，拿到专属地址和密码后直接跳到第 3 步。自行部署单个实例时，参考 [Docker 部署说明](docker.md)。
 2. 设置独立的 `PI_WEB_PASSWORD`，将对外主机名加入 `PI_WEB_ALLOWED_HOSTS`。在可信网络内用 HTTPS 反向代理转发到 Pi Web，保留原始 Host 和 X-Forwarded-Proto，禁用 SSE 响应缓冲。桌面端 Node 和系统 WebView 都要信任该证书。
 3. 打开本分支构建的桌面端，开发时可运行 `npm run desktop:dev`。进入「设置 → 常规 → 高级 → 远程工作区」，输入名称和站点根地址，例如 `https://pi.example.com:8443`。保存后点击「连接」。

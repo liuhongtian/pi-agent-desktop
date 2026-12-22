@@ -1,5 +1,5 @@
 // The only component which needs Docker privileges. Run on the deployment host.
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -8,8 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const label = /^[a-z][a-z0-9-]{0,30}[a-z0-9]$|^[a-z]$/;
 const root = fileURLToPath(new URL("../", import.meta.url));
-const stateDir = join(homedir(), ".pi-tenant-data");
-const file = join(stateDir, "accounts.json");
+export const stateDir = join(homedir(), ".pi-tenant-data");
 const secret = () => randomBytes(32).toString("hex");
 
 function validateDomain(domain) {
@@ -142,17 +141,67 @@ export function composePlan(state) {
   return plan;
 }
 
-function main([action, arg, mode]) {
+export function revisionOf(state) {
+  return createHash("sha256").update(JSON.stringify(state)).digest("hex");
+}
+
+export function readAccounts(dir = stateDir) {
+  try {
+    const state = JSON.parse(readFileSync(join(dir, "accounts.json"), "utf8"));
+    composePlan(state);
+    return state;
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+export function saveAccounts(state, create, dir = stateDir) {
+  composePlan(state);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const file = join(dir, "accounts.json");
+  const target = create ? file : file + "." + randomBytes(8).toString("hex");
+  writeFileSync(target, JSON.stringify(state), { flag: "wx", mode: 0o600 });
+  if (!create) renameSync(target, file);
+}
+
+export function runCompose(state, action, { quiet = false, dir = stateDir } = {}) {
+  const args = {
+    ca: ["exec", "-T", "caddy", "cat", "/data/caddy/pki/authorities/local/root.crt"],
+    apply: ["up", "-d", "--pull", "never", "--remove-orphans"],
+    check: ["config", "--quiet"],
+    status: quiet ? ["ps", "--all", "--format", "json"] : ["ps"],
+  }[action];
+  if (!Array.isArray(args)) throw new Error("Unknown action. Run npm run tenants -- --help");
+  if (action === "ca" && state.https !== "local") throw new Error("CA export requires local mode");
+  const result = spawnSync("docker", ["compose", "-p", state.project, "-f", "-", ...args], {
+    cwd: root, input: JSON.stringify(composePlan(state)), encoding: "utf8",
+    stdio: quiet ? "pipe" : ["pipe", "inherit", "inherit"],
+    timeout: quiet ? (action === "apply" ? 120000 : 10000) : undefined,
+    windowsHide: true,
+  });
+  if (result.error || result.status !== 0) throw new Error("Docker Compose failed");
+  if (action === "apply") writeFileSync(join(dir, "applied"), revisionOf(state), { mode: 0o600 });
+  return result.stdout;
+}
+
+async function main([action, arg, mode]) {
+  if (action === "admin") {
+    const { startAdmin } = await import("./tenant-admin.mjs");
+    const { url } = await startAdmin();
+    console.log("在部署主机的浏览器中打开以下管理链接，请勿转发。按 Ctrl+C 关闭管理服务。\n" + url);
+    return;
+  }
   if (!action || action === "--help") {
-    console.log("npm run tenants -- init <domain> [local|public|external] | https <mode> | ca | add|enable|disable|rotate <user> | list | check | apply | status");
+    console.log("npm run tenants -- admin | init <domain> [local|public|external] | https <mode> | ca | add|enable|disable|rotate <user> | list | check | apply | status");
     return;
   }
   if (action === "init") {
-    mkdirSync(stateDir, { recursive: true, mode: 0o700 });
-    writeFileSync(file, JSON.stringify(initialState(arg, mode)), { flag: "wx", mode: 0o600 });
+    saveAccounts(initialState(arg, mode), true);
     return;
   }
-  const state = JSON.parse(readFileSync(file, "utf8"));
+  const state = readAccounts();
+  if (!state) throw new Error("Run npm run tenants -- init <domain> first");
   if (action === "list") {
     console.log("HTTPS:", state.https ?? "external");
     for (const user of state.users) console.log(user.name, user.enabled ? "enabled" : "disabled", "https://" + user.name + "." + state.domain);
@@ -163,28 +212,14 @@ function main([action, arg, mode]) {
       if (!arg) throw new Error("Expected local, public or external");
       state.https = arg;
     } else changeAccount(state, action, arg);
-    composePlan(state);
-    const tmp = file + "." + randomBytes(8).toString("hex");
-    writeFileSync(tmp, JSON.stringify(state), { flag: "wx", mode: 0o600 });
-    renameSync(tmp, file);
+    saveAccounts(state, false);
     if (action !== "disable" && action !== "https") console.log("https://" + arg + "." + state.domain, state.users.find(u => u.name === arg).password);
     console.log("Pending changes. Run npm run tenants -- apply to enforce.");
     return;
   }
-  if (action === "ca" && state.https !== "local") throw new Error("CA export requires local mode");
-  const args = action === "ca" ? ["exec", "-T", "caddy", "cat", "/data/caddy/pki/authorities/local/root.crt"] :
-    action === "apply" ? ["up", "-d", "--pull", "never", "--remove-orphans"] :
-    action === "check" ? ["config", "--quiet"] : action === "status" ? ["ps"] : null;
-  if (!args) throw new Error("Unknown action. Run npm run tenants -- --help");
-  const plan = composePlan(state);
-  const result = spawnSync("docker", ["compose", "-p", state.project, "-f", "-", ...args], {
-    cwd: root, input: JSON.stringify(plan), stdio: ["pipe", "inherit", "inherit"],
-  });
-  if (result.error) throw result.error;
-  process.exitCode = result.status ?? 1;
+  runCompose(state, action);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { main(process.argv.slice(2)); }
-  catch (error) { console.error(error.message); process.exitCode = 1; }
+  main(process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 1; });
 }
