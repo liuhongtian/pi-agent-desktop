@@ -26,7 +26,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends bash ca-certificates git \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /home/node/.pi/agent /home/node/.agents/skills /home/node/pi-cwd \
-    && chown -R node:node /home/node/.pi /home/node/.agents /home/node/pi-cwd
+    && mkdir -p /workspace \
+    && chown -R node:node /home/node/.pi /home/node/.agents /home/node/pi-cwd /workspace
 
 WORKDIR /app
 COPY --from=build --chown=node:node /app/bin ./bin

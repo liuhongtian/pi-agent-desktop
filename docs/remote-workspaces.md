@@ -2,7 +2,7 @@
 
 ## 连接
 
-1. 在远端运行本分支的 Pi Web。可参考 [Docker 部署说明](docker.md)。为每位使用者准备独立实例、独立数据卷及工作区。本阶段没有自动分配容器或共享账号管理功能。
+1. 多人使用同一台服务器时，按[多用户部署说明](tenant-deployment.md)创建个人实例，拿到专属地址和密码后直接跳到第 3 步。自行部署单个实例时，参考 [Docker 部署说明](docker.md)。
 2. 设置独立的 `PI_WEB_PASSWORD`，将对外主机名加入 `PI_WEB_ALLOWED_HOSTS`。在可信网络内用 HTTPS 反向代理转发到 Pi Web，保留原始 Host 和 X-Forwarded-Proto，禁用 SSE 响应缓冲。桌面端 Node 和系统 WebView 都要信任该证书。
 3. 打开本分支构建的桌面端，开发时可运行 `npm run desktop:dev`。进入「设置 → 常规 → 高级 → 远程工作区」，输入名称和站点根地址，例如 `https://pi.example.com:8443`。保存后点击「连接」。
 4. 在独立窗口输入远端 Pi Web 密码。切回主窗口即可继续使用本地 Pi。再次连接已打开的工作区会聚焦该窗口。

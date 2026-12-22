@@ -14,3 +14,11 @@ test-results
 *.tsbuildinfo
 next-env.d.ts
 workspace
+.pi
+.next-desktop
+src-tauri/target
+src-tauri/resources
+**/.pi
+**/.env
+**/.env.*
+**/.pi-tenant-data
