@@ -1,0 +1,18 @@
+# Last overlay for a Linux host with preloaded Pi and FRP images.
+# Enable the provider with --profile tunnel after verifying the frps certificate.
+services:
+  runtime:
+    build: !reset null
+    pull_policy: never
+  gateway:
+    build: !reset null
+    pull_policy: never
+  tls:
+    pull_policy: never
+  admin:
+    build: !reset null
+    image: pi-tenant-admin:local
+    pull_policy: never
+  frpc:
+    profiles: [tunnel]
+    pull_policy: never

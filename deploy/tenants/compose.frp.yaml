@@ -1,0 +1,28 @@
+# Linux host. Merge with compose.yaml only on the private Pi server.
+services:
+  admin:
+    environment:
+      PI_DOMAIN: pi.liuhongtian.com
+      PI_HTTPS: external
+      PI_PUBLIC_HTTPS_PORT: ${PI_FRP_HTTPS_PORT:-8443}
+  frpc:
+    image: ${FRPC_IMAGE:-ghcr.io/fatedier/frpc:v0.72.1}
+    restart: unless-stopped
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      FRP_SERVER_ADDR: ${FRP_SERVER_ADDR:-frp.liuhongtian.com}
+      FRP_SERVER_PORT: ${FRP_SERVER_PORT:-7000}
+      FRP_TLS_NAME: ${FRP_TLS_NAME:-frp.liuhongtian.com}
+      FRP_TOKEN: ${FRP_TOKEN:?Set the existing frps authentication token}
+      PI_STCP_KEY: ${PI_STCP_KEY:?Set a separate random STCP secret}
+      FRP_PRIVATE_CA: ${FRP_PRIVATE_CA:-}
+    network_mode: host
+    depends_on:
+      admin: {condition: service_healthy}
+    volumes:
+      - ./frp/provider.toml:/etc/frp/client.toml:ro
+      - ./frp/trust:/etc/frp/trust:ro
+    command: ["-c", "/etc/frp/client.toml"]

@@ -41,8 +41,8 @@ function Connections() {
   }
 
   return (
-    <section className="settings-general-section">
-      <h3 className="settings-general-heading">{t("remoteWorkspace.title")}</h3>
+    <section className="settings-general">
+      <h2 className="settings-general-title">{t("remoteWorkspace.title")}</h2>
       <p className="settings-general-description">{t("remoteWorkspace.description")}</p>
       {items.map(item => (
         <div key={item.id} className="remote-access-step">

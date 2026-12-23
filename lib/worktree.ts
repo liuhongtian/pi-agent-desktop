@@ -153,6 +153,7 @@ async function inferRemovedWorktreeAsync(cwd: string): Promise<ProjectInfo | nul
 
 function removedWorktreeRepo(cwd: string): string | null {
   const parent = dirname(cwd);
+  if (process.env.PI_TENANT_WORKSPACE === "/workspace" && parent === "/home/node/workspace-worktrees") return "/workspace";
   return parent.endsWith("-worktrees") ? parent.slice(0, -"-worktrees".length) || null : null;
 }
 
@@ -516,7 +517,10 @@ export async function addWorktree(cwd: string, branch: string): Promise<{ path: 
   // Missing entries too: a deleted folder's entry still holds the branch.
   const holder = (await listRegisteredWorktrees(repoRoot)).find((worktree) => worktree.branch === trimmed);
   if (holder) throw new WorktreeBranchInUseError(trimmed, holder.path, holder.missing);
-  const baseDir = `${resolve(repoRoot)}-worktrees`;
+  // The parent of the tenant's volume is read-only. Keep sibling checkouts
+  // outside the repository on the user's other persistent volume.
+  const baseDir = process.env.PI_TENANT_WORKSPACE === "/workspace" && resolve(repoRoot) === "/workspace"
+    ? "/home/node/workspace-worktrees" : `${resolve(repoRoot)}-worktrees`;
   const worktreePath = join(baseDir, dirName);
   if (existsSync(worktreePath)) {
     throw new Error(`Directory already exists: ${worktreePath}`);

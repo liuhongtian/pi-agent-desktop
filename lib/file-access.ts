@@ -29,6 +29,7 @@ export async function getAllowedFileRoots(): Promise<Set<string>> {
   // invalidated the list — which during use is almost always.
   const sessions = await listAllSessions({ allowStale: true });
   const roots = new Set<string>();
+  if (process.env.PI_TENANT_WORKSPACE === "/workspace") roots.add("/workspace");
   for (const s of sessions) {
     if (s.cwd) roots.add(normalizeSlashes(s.cwd));
     // The project root (main repo shared by all worktrees) is browsable too —

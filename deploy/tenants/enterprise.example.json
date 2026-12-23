@@ -1,0 +1,25 @@
+{
+  "oidc": {
+    "issuer": "https://id.example.com",
+    "clientId": "pi-workspace",
+    "deviceEndpoint": "https://id.example.com/oauth/device/code",
+    "tokenEndpoint": "https://id.example.com/oauth/token",
+    "jwksUri": "https://id.example.com/.well-known/jwks.json",
+    "subjects": { "alice": "replace-with-immutable-subject" }
+  },
+  "gateway": {
+    "endpoint": "https://models.example.com/v1/chat/completions",
+    "apiKey": "replace-with-provider-key",
+    "monthlyTokens": 2000000,
+    "quotas": { "alice": 3000000 },
+    "models": [
+      { "id": "replace-with-model-id", "contextWindow": 32768, "maxTokens": 4096, "input": 1, "output": 3 }
+    ]
+  },
+  "skills": {
+    "review": "---\nname: enterprise-review\ndescription: 按团队规范检查代码变更\n---\n检查输入边界、并发和错误处理，列出复现步骤与建议补充的测试。"
+  },
+  "mcpServers": {
+    "docs": { "url": "https://docs.example.com/mcp" }
+  }
+}

@@ -42,6 +42,7 @@ import { ConfigButton, ConfigDetailNavigationContext, ConfigSwitch, type ConfigD
 import { ArtifactsSettingRow, AutoTitleSettingRow } from "./ArtifactsSettingRow";
 import { RemoteAccessSection } from "./RemoteAccessSection";
 import { RemoteWorkspaceSection } from "./RemoteWorkspaceSection";
+import { isTauriDesktop } from "@/lib/desktop-updater";
 import { RelaySection } from "./RelaySection";
 import { NetworkProxySection } from "./NetworkProxySection";
 import { TelemetrySettingsSection } from "./TelemetrySettingsSection";
@@ -86,6 +87,7 @@ export function SettingsSectionIcon({ section, size = 16, strokeWidth = 1.8 }: {
   };
 
   if (section === "general") return <svg {...common}><path d="M20 7h-9M14 17H5" /><circle cx="7" cy="7" r="3" /><circle cx="17" cy="17" r="3" /></svg>;
+  if (section === "remote-workspaces") return <svg {...common}><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8m-4-4v4M7 8l3 2.5L7 13m6 0h4" /></svg>;
   if (section === "appearance") return <svg {...common}><path d="m14 3 7 7-9 9H5v-7l9-9ZM12 5l7 7M5 19l-2 2M3 15v6h6" /></svg>;
   if (section === "chats") return <svg {...common}><path d="M21 11a9 9 0 0 1-9 9H4l1.6-3.6A9 9 0 1 1 21 11Z" /><path d="M8 11h8" /></svg>;
   if (section === "phrases") return <svg {...common}><path d="M4 4h16v13H9l-5 4V4Zm4 5h8m-8 4h5" /></svg>;
@@ -434,7 +436,6 @@ function GeneralSettings({
           </div>
 
           <div className="settings-general-col">
-            <RemoteWorkspaceSection />
 
             <RelaySection />
 
@@ -472,6 +473,7 @@ function rangeProgressStyle(value: number, min: number, max: number): CSSPropert
 
 export const SETTINGS_SECTION_ITEMS: { id: SettingsSection; labelKey: string; requiresProject: boolean }[] = [
   { id: "general", labelKey: "settings.general", requiresProject: false },
+  { id: "remote-workspaces", labelKey: "remoteWorkspace.title", requiresProject: false },
   { id: "appearance", labelKey: "settings.appearance", requiresProject: false },
   { id: "chats", labelKey: "sidebar.chats", requiresProject: false },
   { id: "phrases", labelKey: "phrases.name", requiresProject: false },
@@ -569,7 +571,7 @@ function usePhoneSettingsLevel(isPhone: boolean, openAtHome: boolean) {
 export function SettingsPanel({
   cwd,
   sessionId,
-  initialSection,
+  initialSection: requestedSection,
   openAtHome = false,
   onClose: closeSettings,
   onSessionReloaded,
@@ -582,12 +584,14 @@ export function SettingsPanel({
   onProjectTrustChanged,
 }: Props) {
   const { t } = useI18n();
+  const desktop = isTauriDesktop();
+  const initialSection = !desktop && requestedSection === "remote-workspaces" ? "general" : requestedSection;
   const [section, setSection] = useState<SettingsSection>(initialSection);
   const [mountedSections, setMountedSections] = useState<ReadonlySet<SettingsSection>>(
     () => new Set([section]),
   );
   // Which sections need a project is decided once, in lib/settings-navigation.ts.
-  const sections: { id: SettingsSection; label: string; requiresProject: boolean }[] = SETTINGS_SECTION_ITEMS.map((item) => ({
+  const sections = SETTINGS_SECTION_ITEMS.filter(item => desktop || item.id !== "remote-workspaces").map((item) => ({
     id: item.id,
     label: t(item.labelKey),
     requiresProject: settingsSectionRequiresProject(item.id),
@@ -786,6 +790,7 @@ export function SettingsPanel({
           )}
           <ConfigDetailNavigationContext.Provider value={detailNavigation}>
           {sectionHost("general", <GeneralSettings sessionId={sessionId} onSessionReloaded={onSessionReloaded} onBusyChange={setBusy} />)}
+          {desktop && sectionHost("remote-workspaces", <RemoteWorkspaceSection />)}
           {sectionHost("appearance", <AppearanceSettings />)}
           {sectionHost("chats", <ChatSettings quoteSelectionEnabled={quoteSelectionEnabled} onQuoteSelectionChange={onQuoteSelectionChange} soundEnabled={soundEnabled} onSoundToggle={onSoundToggle} />)}
           {sectionHost("phrases", <PhraseSettings />)}

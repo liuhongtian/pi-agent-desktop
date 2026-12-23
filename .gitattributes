@@ -1,2 +1,3 @@
 # Keep generated JavaScript byte counts consistent with its checked-in manifest.
 public/preview-runtime/*.js text eol=lf
+deploy/tenants/*.sh text eol=lf

@@ -1,13 +1,37 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createWebSessionToken, isValidWebSessionToken } from "../lib/web-auth.ts";
-import { changeAccount, composePlan, initialState } from "./tenants.mjs";
+import { changeAccount, composePlan, initialState, renderCompose } from "./tenants.mjs";
 
 function pair() {
   const state = initialState("pi.example.com");
   for (const name of ["alice", "bob"]) changeAccount(state, "add", name);
   return state;
 }
+
+test("render preserves the managed project and replaces credentials and routes on account changes", t => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-compose-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "compose.yaml");
+  const state = pair();
+  const original = state.users.map(user => user.password);
+  for (const mode of ["local", "public", "external"]) {
+    state.https = mode;
+    renderCompose(state, dir);
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), composePlan(state));
+    if (process.platform !== "win32") assert.equal(statSync(file).mode & 0o777, 0o600);
+  }
+  changeAccount(state, "disable", "alice");
+  changeAccount(state, "rotate", "bob");
+  renderCompose(state, dir);
+  const output = readFileSync(file, "utf8");
+  for (const password of original) assert.ok(!output.includes(password));
+  assert.deepEqual(JSON.parse(output), composePlan(state));
+  assert.equal(JSON.parse(output).name, state.project);
+});
 
 test("tenant API credentials, volumes, networks and gateway are scoped independently", () => {
   const state = pair();
@@ -23,6 +47,10 @@ test("tenant API credentials, volumes, networks and gateway are scoped independe
     assert.equal(runtime.ports, undefined);
     assert.equal(runtime.user, "1000:1000");
     assert.equal(runtime.read_only, true);
+    assert.equal(runtime.environment.PI_TENANT_WORKSPACE, "/workspace");
+    assert.equal(runtime.environment.NPM_CONFIG_PREFIX, "/home/node/.local");
+    assert.match(runtime.command.at(-1), /tenant-runtime\.mjs/);
+    assert.doesNotMatch(runtime.healthcheck.test.join(" "), /fetch\(/);
     assert.deepEqual(runtime.cap_drop, ["ALL"]);
     assert.equal(runtime.volumes.length, 2);
     assert.ok(runtime.mem_limit && runtime.cpus && runtime.pids_limit);

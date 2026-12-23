@@ -22,3 +22,6 @@ src-tauri/resources
 **/.env
 **/.env.*
 **/.pi-tenant-data
+deploy/tenants/enterprise
+deploy/tenants/frp
+scripts/enterprise/node_modules

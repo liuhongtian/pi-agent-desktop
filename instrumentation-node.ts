@@ -73,6 +73,12 @@ export function registerNodeInstrumentation(): void {
 const SDK_BACKGROUND_WORK_DELAY_MS = 3_000;
 
 function startSdkBackgroundWork(): void {
+  const probe = process.env.PI_TENANT_PROBE;
+  if (probe && process.env.PI_TENANT_WORKSPACE === "/workspace") {
+    void import("@/lib/tenant-idle")
+      .then(({ startTenantProbe }) => startTenantProbe(probe))
+      .catch(() => console.error("[tenant] idle probe unavailable, keeping Pi active"));
+  }
   void import("@/lib/connection-restore")
     .then(({ startConnectionRestore }) => startConnectionRestore())
     .catch(() => console.error("[connections] could not start automatic reconnect"));

@@ -21,9 +21,14 @@ ENV NODE_ENV=production \
     PI_WEB_HOSTNAME=0.0.0.0 \
     PI_WEB_NO_OPEN=1
 
-# git is used by project tools; bash is needed by the agent's shell tool and terminal.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends bash ca-certificates git \
+# The slim base lacks ca-certificates. Bootstrap HTTPS from Node's bundled
+# roots, then return apt to the system store once ca-certificates is installed.
+RUN node -e "require('fs').writeFileSync('/tmp/node-ca.crt',require('tls').rootCertificates.join('\n'),{mode:0o644})" \
+    && sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+    && echo 'Acquire::https::CaInfo "/tmp/node-ca.crt"; Acquire::Retries "3";' > /etc/apt/apt.conf.d/80pi-bootstrap \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends bash ca-certificates git openssh-client python3 python3-venv \
+    && rm -f /etc/apt/apt.conf.d/80pi-bootstrap /tmp/node-ca.crt \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /home/node/.pi/agent /home/node/.agents/skills /home/node/pi-cwd \
     && mkdir -p /workspace \

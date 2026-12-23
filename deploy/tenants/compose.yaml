@@ -1,0 +1,64 @@
+# The three one-shot services prepare local images before the controller starts.
+name: pi-tenant-server
+services:
+  runtime:
+    image: pi-tenant-runtime:local
+    build: ../..
+    pull_policy: build
+    network_mode: none
+    command: ["node", "--version"]
+  gateway:
+    image: pi-tenant-gateway:local
+    build: ./gateway
+    pull_policy: build
+    network_mode: none
+    command: ["--version"]
+  tls:
+    image: caddy:2-alpine
+    network_mode: none
+    command: ["caddy", "version"]
+  admin:
+    build:
+      context: ../..
+      dockerfile: deploy/tenants/admin/Dockerfile
+      args:
+        CLI_IMAGE: ${PI_CLI_IMAGE:-docker:29-cli}
+    depends_on:
+      runtime: {condition: service_completed_successfully}
+      gateway: {condition: service_completed_successfully}
+      tls: {condition: service_completed_successfully}
+    restart: unless-stopped
+    stop_grace_period: 90s
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:mode=1777"]
+    environment:
+      HOME: /data
+      PI_ENTERPRISE_FILE: ${PI_ENTERPRISE_FILE:-}
+      DOCKER_CONFIG: /tmp/docker
+      PI_DOMAIN: ${PI_DOMAIN:-pi.test}
+      PI_HTTPS: ${PI_HTTPS:-local}
+      PI_CONTROL_NETWORK: ${COMPOSE_PROJECT_NAME}_control
+      PI_ENTERPRISE_NETWORK: ${COMPOSE_PROJECT_NAME}_enterprise
+      PI_SELF_LIMIT: ${PI_SELF_LIMIT:-10}
+      PI_TENANT_IDLE_SECONDS: ${PI_TENANT_IDLE_SECONDS:-1800}
+    ports:
+      - "127.0.0.1:30883:30883"
+      - "127.0.0.1:30884:30884"
+    networks: [control, enterprise]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./enterprise:/etc/pi-enterprise:ro
+      - ${PI_STATE_DIR:-tenant-state}:/data/.pi-tenant-data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:30883/').then(r=>process.exit(r.ok?0:1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+networks:
+  control: {}
+  enterprise: {}
+volumes:
+  tenant-state: {}

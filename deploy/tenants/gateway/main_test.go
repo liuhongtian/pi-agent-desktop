@@ -26,6 +26,36 @@ func TestBridgePeers(t *testing.T) {
 	}
 }
 
+func TestPublicPort(t *testing.T) {
+	const host = "alice.pi.liuhongtian.com:8443"
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != host {
+			t.Error("upstream lost port")
+		}
+		w.WriteHeader(204)
+	}))
+	defer backend.Close()
+	handler := gateway(map[string]string{host: strings.TrimPrefix(backend.URL, "http://")})
+	for _, tc := range []struct {
+		authority, origin string
+		status            int
+	}{
+		{host, "https://" + host, 204},
+		{host, "https://alice.pi.liuhongtian.com", 403},
+		{host + ":443", "", 421},
+		{"alice.pi.liuhongtian.com", "", 421},
+	} {
+		req := httptest.NewRequest("POST", "/api/web-auth", nil)
+		req.Host = tc.authority
+		req.Header.Set("Origin", tc.origin)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		if w.Code != tc.status {
+			t.Errorf("%s %s: %d", tc.authority, tc.origin, w.Code)
+		}
+	}
+}
+
 func TestRoutes(t *testing.T) {
 	servers := map[string]string{}
 	for _, user := range []string{"alice", "bob"} {

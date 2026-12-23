@@ -70,3 +70,7 @@ e2e_*.mjs
 
 # Built phone shell for the relay entry host (npm run relay:shell)
 /relay-shell/dist/
+/deploy/tenants/enterprise/
+/deploy/tenants/frp/certs/
+/deploy/tenants/frp/trust/
+/scripts/enterprise/node_modules/

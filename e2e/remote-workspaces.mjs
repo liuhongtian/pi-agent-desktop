@@ -10,14 +10,15 @@ const { outputFiles } = await build({
     contents: `
       import {createRoot} from "react-dom/client";
       import {I18nProvider} from "./hooks/useI18n";
-      import {RemoteWorkspaceSection} from "./components/RemoteWorkspaceSection";
+      import {SettingsPanel} from "./components/SettingsPanel";
+      import {getLastSettingsSection} from "./lib/settings-navigation";
       import {useDesktopConnection} from "./lib/desktop-connection";
       function RemoteWindow() {
         const {state, retry} = useDesktopConnection();
-        return <><output>{state}</output><button onClick={retry}>Retry</button></>;
+        return <><output>{state}</output><button onClick={retry}>Retry remote connection</button></>;
       }
       createRoot(document.getElementById("root")).render(<I18nProvider>
-        <RemoteWorkspaceSection />
+        <SettingsPanel initialSection={getLastSettingsSection(null)} openAtHome onClose={() => {}} />
         {window.__PI_REMOTE_WORKSPACE__ && <RemoteWindow />}
       </I18nProvider>);
     `,
@@ -44,12 +45,13 @@ try {
         assert.equal(route.request().headers()["x-pi-desktop-token"], "t".repeat(48));
         return route.fulfill({ json: { ok: true } });
       }
-      if (path === "/app.js") return route.fulfill({ contentType: "text/javascript", body: outputFiles[0].text });
+      if (path === "/app.js") return route.fulfill({ contentType: "text/javascript; charset=utf-8", body: outputFiles[0].text });
       if (path !== "/") return route.abort();
-      return route.fulfill({ contentType: "text/html", body: '<style>' + css + '</style><div id="root" class="settings-general-col"></div><script src="/app.js"></script>' });
+      return route.fulfill({ contentType: "text/html; charset=utf-8", body: '<style>' + css + '</style><div id="root"></div><script src="/app.js"></script>' });
     });
     await page.goto("https://desktop.test/");
     const button = name => page.getByRole("button", { name, exact: true });
+    await button("Remote workspaces").click();
     await page.getByLabel("Connection name").fill("Work");
     await page.getByLabel("Server address").fill("https://pi.example/?password=private");
     await button("Save connection").click();
@@ -57,9 +59,10 @@ try {
     await page.getByLabel("Server address").fill("https://pi.example/");
     await button("Save connection").click();
     await page.reload();
+    if (width <= 640) await button("Remote workspaces").click();
     await button("Connect").click();
-    await page.waitForFunction(() => window.calls.length === 1);
-    const [{ command, args }] = await page.evaluate(() => window.calls);
+    await page.waitForFunction(() => window.calls.some(call => call.command === "open_remote_workspace"));
+    const { command, args } = await page.evaluate(() => window.calls.find(call => call.command === "open_remote_workspace"));
     assert.equal(command, "open_remote_workspace");
     assert.equal(args.name, "Work");
     assert.equal(args.origin, "https://pi.example");
@@ -86,24 +89,25 @@ try {
     const url = new URL(route.request().url());
     assert.equal(url.origin, "https://pi.example");
     if (url.pathname === "/api/home") return route.fulfill({ status, json: {} });
-    if (url.pathname === "/login") return route.fulfill({ contentType: "text/html", body: "Login" });
-    if (url.pathname === "/app.js") return route.fulfill({ contentType: "text/javascript", body: outputFiles[0].text });
+    if (url.pathname === "/login") return route.fulfill({ contentType: "text/html; charset=utf-8", body: "Login" });
+    if (url.pathname === "/app.js") return route.fulfill({ contentType: "text/javascript; charset=utf-8", body: outputFiles[0].text });
     if (url.pathname !== "/") return route.abort();
     loads++;
-    return route.fulfill({ contentType: "text/html", body: '<div id="root"></div><script src="/app.js"></script>' });
+    return route.fulfill({ contentType: "text/html; charset=utf-8", body: '<div id="root"></div><script src="/app.js"></script>' });
   });
   const sessionUrl = "https://pi.example/?session=abc#message";
   await remote.goto(sessionUrl);
   const waitState = state => remote.waitForFunction(expected => document.querySelector("output")?.textContent === expected, state);
   await waitState("online");
   assert.equal(await remote.getByLabel("Server address").count(), 0);
+  assert.equal(await remote.getByRole("button", { name: "Remote workspaces" }).count(), 0);
   status = 503;
   const check = () => remote.evaluate(() => window.dispatchEvent(new Event("online")));
   await check();
   await waitState("checking");
   await check();
   await waitState("offline");
-  const retry = remote.getByRole("button", { name: "Retry" });
+  const retry = remote.getByRole("button", { name: "Retry remote connection" });
   await retry.click();
   await waitState("offline");
   assert.equal(loads, 1);

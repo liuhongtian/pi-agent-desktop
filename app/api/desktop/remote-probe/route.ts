@@ -1,3 +1,5 @@
+import tls from "node:tls";
+import { EnvHttpProxyAgent } from "undici";
 import { isDesktopApiRequestAllowed } from "@/lib/desktop-api-auth";
 import { remoteOrigin } from "@/lib/remote-workspaces";
 
@@ -10,10 +12,17 @@ export async function POST(request: Request) {
   const incompatible = () => Response.json({ error: "incompatible" }, { status: 422 });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
+  let dispatcher: EnvHttpProxyAgent | undefined;
   try {
-    const response = await fetch(origin + "/api/web-auth", {
+    // Match the WebView's local CA trust without changing process-wide TLS.
+    // Undici uses connect for direct connections and requestTls inside CONNECT.
+    const ca = [...new Set([...tls.getCACertificates("default"), ...tls.getCACertificates("system")])];
+    dispatcher = new EnvHttpProxyAgent({ connect: { ca }, requestTls: { ca }, allowH2: false });
+    const options: RequestInit & { dispatcher: EnvHttpProxyAgent } = {
+      dispatcher,
       signal: controller.signal, redirect: "manual", cache: "no-store", credentials: "omit",
-    });
+    };
+    const response = await fetch(origin + "/api/web-auth", options);
     if (!response.ok || !response.body) return incompatible();
     const reader = response.body.getReader();
     const bytes = new Uint8Array(4096);
@@ -35,5 +44,6 @@ export async function POST(request: Request) {
   } finally {
     clearTimeout(timer);
     controller.abort();
+    await dispatcher?.destroy();
   }
 }

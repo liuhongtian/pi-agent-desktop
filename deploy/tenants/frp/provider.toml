@@ -1,0 +1,24 @@
+serverAddr = "{{ .Envs.FRP_SERVER_ADDR }}"
+serverPort = {{ .Envs.FRP_SERVER_PORT }}
+auth.method = "token"
+auth.token = "{{ .Envs.FRP_TOKEN }}"
+transport.tls.enable = true
+transport.tls.serverName = "{{ .Envs.FRP_TLS_NAME }}"
+transport.tls.useSystemCa = true
+{{ if eq .Envs.FRP_PRIVATE_CA "1" }}
+transport.tls.trustedCaFile = "/etc/frp/trust/frps-ca.crt"
+{{ end }}
+
+[[proxies]]
+name = "pi-workspace"
+type = "stcp"
+secretKey = "{{ .Envs.PI_STCP_KEY }}"
+localIP = "127.0.0.1"
+localPort = 30880
+
+[[proxies]]
+name = "pi-accounts"
+type = "stcp"
+secretKey = "{{ .Envs.PI_STCP_KEY }}"
+localIP = "127.0.0.1"
+localPort = 30884

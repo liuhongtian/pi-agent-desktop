@@ -4,7 +4,7 @@ import { defaultCwdPath } from "@/lib/default-cwd";
 import { allowFileRoot } from "@/lib/file-access";
 
 // POST /api/default-cwd
-// Creates ~/pi-cwd/<YYYYMMDD> (local date) if it doesn't exist and returns the path.
+// Selects the tenant's persistent /workspace or the local ~/pi-cwd/<YYYYMMDD>.
 // The client then selects it through /api/cwd/validate like any other directory.
 // The base comes from userHome() (inside defaultCwdPath) rather than homedir()
 // directly — see the note there for why a literal home directory breaks the

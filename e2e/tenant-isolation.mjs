@@ -7,7 +7,8 @@ import { request as httpsRequest } from "node:https";
 import { setTimeout as wait } from "node:timers/promises";
 import { changeAccount, composePlan, initialState } from "../scripts/tenants.mjs";
 
-const https = process.argv.includes("--https");
+const development = process.argv.includes("--development");
+const https = development || process.argv.includes("--https");
 const state = initialState("pi.test", https ? "local" : "external");
 const realPi = https || process.argv.includes("--pi");
 let ca;
@@ -23,6 +24,10 @@ function compose(...args) {
   if (https) plan.services.caddy.ports = ["127.0.0.1::80", "127.0.0.1::443"];
   else gateway.ports = ["127.0.0.1::8080"];
   for (const [name, service] of Object.entries(plan.services)) {
+    if (development && name.startsWith("pi-")) {
+      service.image = process.env.PI_TEST_RUNTIME || service.image;
+      service.environment.PI_TENANT_IDLE_SECONDS = "6";
+    }
     if (name === "gateway" || realPi) continue;
     service.image = image;
     service.command = ["/fixture", name];
@@ -145,7 +150,11 @@ try {
     });
     assert.deepEqual(redirect, [308, "https://alice.pi.test/login"]);
   }
-  await check("bob", "pi-bob");
+  const bob = await check("bob", "pi-bob");
+  if (development) {
+    const { verifyRemoteDevelopment } = await import("./tenant-development.mjs");
+    await verifyRemoteDevelopment({ ca, port: entryPort(), alice, bob, compose });
+  }
   await check("unknown", 421);
   if (realPi) {
     const port = entryPort();

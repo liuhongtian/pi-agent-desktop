@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { readFileSync } from "node:fs";
 import { homedir } from "os";
 import type { IPty } from "node-pty";
 import { isDesktopServerEnvironment, isDesktopServerVariable, isHostSecretVariable } from "./host-env.ts";
@@ -76,7 +77,21 @@ function emit(record: TerminalRecord, event: TerminalEvent): void {
 function scheduleCleanup(id: string, record: TerminalRecord): void {
   if (record.cleanupTimer || record.listeners.size || registry().get(id) !== record) return;
   record.cleanupAt = Date.now() + TERMINAL_RECONNECT_MS;
-  record.cleanupTimer = setTimeout(() => killTerminal(id), TERMINAL_RECONNECT_MS);
+  record.cleanupTimer = setTimeout(() => {
+    if (process.env.PI_TENANT_WORKSPACE && !record.exited) {
+      // A disconnected PTY can still be running a build or a background job.
+      const pid = record.pty.pid;
+      let busy = true;
+      try { busy = !!readFileSync(`/proc/${pid}/task/${pid}/children`, "utf8").trim(); }
+      catch { /* Cannot prove it is safe to close the shell. */ }
+      if (busy) {
+        record.cleanupTimer = null;
+        scheduleCleanup(id, record);
+        return;
+      }
+    }
+    killTerminal(id);
+  }, TERMINAL_RECONNECT_MS);
   record.cleanupTimer.unref?.();
 }
 

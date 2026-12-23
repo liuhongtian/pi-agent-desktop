@@ -15,5 +15,6 @@ export function localDateStamp(now = new Date()): string {
 }
 
 export function defaultCwdPath(now = new Date(), home = userHome()): string {
+  if (process.env.PI_TENANT_WORKSPACE === "/workspace") return "/workspace";
   return path.join(home, DEFAULT_CWD_PARENT, localDateStamp(now));
 }

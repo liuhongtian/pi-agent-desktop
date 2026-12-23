@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>工作区账号 · Pi Agent</title>
+  <link rel="stylesheet" href="/theme.css">
+  <script type="module" src="/self.js"></script>
+</head>
+<body class="tenant-admin">
+  <header><div><b>π</b><strong>Pi Agent</strong><span>账号自助服务</span></div></header>
+  <main class="ta-self">
+    <h1>工作区账号</h1>
+    <form id="register" class="ta-list" method="post">
+      <h2>注册</h2>
+      <label for="name">新用户名</label>
+      <input id="name" required maxlength="32" autocapitalize="none" autocomplete="off">
+      <p>使用小写字母开头，可含数字和短横线。注册后请立即保存工作区地址和密码。</p>
+      <button class="primary">创建工作区</button>
+      <div id="result" hidden>
+        <label for="url">工作区地址</label><input id="url" readonly>
+        <label for="key">登录密码 · 仅显示一次</label><input id="key" readonly autocomplete="off">
+        <button type="button" id="clear">已保存，隐藏登录信息</button>
+      </div>
+      <p role="status"></p>
+    </form>
+    <form id="unregister" class="ta-list" method="post">
+      <h2>注销账号</h2>
+      <p>账号将永久删除，运行中的任务会停止。服务器保留数据卷，用户名不能复用。</p>
+      <label for="user">用户名</label><input id="user" required maxlength="32" autocomplete="username">
+      <label for="password">当前密码</label><input type="password" id="password" required autocomplete="current-password">
+      <label for="confirm">再次输入用户名确认注销</label><input id="confirm" required autocomplete="off">
+      <button class="danger">永久注销账号</button>
+      <p role="status"></p>
+    </form>
+  </main>
+</body>
+</html>

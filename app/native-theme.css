@@ -12486,7 +12486,11 @@ html.dark .artifacts-thumb[data-tone="data"] { --tone: #4fc1d6; }
 .tenant-admin :is(#filters, .ta-actions) button { background: transparent; border-color: transparent; padding: 5px 9px; }
 .tenant-admin #filters [aria-pressed="true"] { background: var(--paper); border-color: var(--line); font-weight: 600; }
 .tenant-admin :is(#filters, .ta-actions) button:hover { background: var(--tint); }
-.tenant-admin .ta-row { display: grid; grid-template-columns: minmax(0, 2fr) 1fr 1fr 236px; padding: 16px 22px; gap: 10px; align-items: center; border-top: 1px solid var(--line); }
+.tenant-admin .ta-row { display: grid; grid-template-columns: minmax(0, 2fr) 1fr 1fr 288px; padding: 16px 22px; gap: 10px; align-items: center; border-top: 1px solid var(--line); }
+.tenant-admin #portal { overflow-wrap: anywhere; }
+.tenant-admin .ta-self { max-width: 480px; margin-inline: auto; }
+.tenant-admin .ta-self form { padding: 24px; margin-top: 20px; }
+.tenant-admin .ta-self pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font-size: 16px; }
 .tenant-admin .ta-heading { border: 0; padding-block: 12px; color: var(--muted); font-size: 12px; }
 .tenant-admin .ta-heading span:last-child { text-align: right; padding-right: 10px; }
 .tenant-admin .ta-actions { justify-content: flex-end; gap: 0; }
@@ -12495,6 +12499,12 @@ html.dark .artifacts-thumb[data-tone="data"] { --tone: #4fc1d6; }
 .tenant-admin .ta-row > .danger { color: var(--alert); }
 .tenant-admin .ta-on::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; background: currentColor; border-radius: 50%; }
 .tenant-admin .ta-empty { text-align: center; padding: 54px 16px; }
+.tenant-admin .ta-report { padding: 18px 20px; overflow-wrap: anywhere; }
+.tenant-admin .ta-report summary { cursor: pointer; font-weight: 600; }
+.tenant-admin .ta-report > div { overflow-x: auto; max-height: 360px; }
+.tenant-admin .ta-report table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 13px; font-variant-numeric: tabular-nums; }
+.tenant-admin .ta-report :is(th, td) { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); }
+.tenant-admin .ta-report th { color: var(--muted); }
 .tenant-admin #init { max-width: 540px; padding: 26px; }
 .tenant-admin dialog { color: var(--ink); padding: 24px; width: min(420px, 93%); }
 .tenant-admin dialog::backdrop { background: rgb(5 13 21 / 44%); }

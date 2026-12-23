@@ -18,6 +18,7 @@ function comparable(name: string, platform: NodeJS.Platform): string {
 export function isHostSecretVariable(name: string, platform: NodeJS.Platform = process.platform): boolean {
   const key = comparable(name, platform);
   return key === "PI_WEB_PASSWORD"
+    || key === "PI_TENANT_PROBE"
     || key === DESKTOP_API_TOKEN_ENV
     || key === DESKTOP_INSTANCE_ID_ENV
     || key.startsWith("__NEXT_PRIVATE_");

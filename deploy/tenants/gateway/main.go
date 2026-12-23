@@ -42,6 +42,9 @@ func gateway(routes map[string]string) http.Handler {
 			ModifyResponse: func(res *http.Response) error {
 				cookies := res.Cookies()
 				res.Header.Del("Set-Cookie")
+				if os.Getenv("PI_SSO") == "1" {
+					cookies = nil
+				}
 				for _, c := range cookies {
 					if c.Name != upstreamCookie {
 						continue
@@ -59,7 +62,10 @@ func gateway(routes map[string]string) http.Handler {
 		}
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		host := strings.ToLower(strings.TrimSuffix(r.Host, ":443"))
+		host := strings.ToLower(r.Host)
+		if strings.Count(host, ":") == 1 {
+			host = strings.TrimSuffix(host, ":443")
+		}
 		proxy := proxies[host]
 		if proxy == nil || r.URL.IsAbs() || r.Method == http.MethodConnect {
 			http.Error(w, "Unknown workspace", http.StatusMisdirectedRequest)
@@ -67,6 +73,9 @@ func gateway(routes map[string]string) http.Handler {
 		}
 		if origin := r.Header.Get("Origin"); origin != "" && origin != "https://"+host {
 			http.Error(w, "Invalid origin", http.StatusForbidden)
+			return
+		}
+		if os.Getenv("PI_SSO") == "1" && !authorize(w, r, host) {
 			return
 		}
 		proxy.ServeHTTP(w, r)
@@ -104,6 +113,10 @@ func hostOnly(next http.Handler, addrs []net.Addr) http.Handler {
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		log.Print("Pi tenant gateway v1")
+		return
+	}
 	var routes map[string]string
 	if err := json.Unmarshal([]byte(os.Getenv("PI_ROUTES")), &routes); err != nil {
 		log.Fatal(err)
@@ -135,6 +148,10 @@ func main() {
 		if server.Addr == "" {
 			log.Fatal("No IPv4 address on ingress")
 		}
+	}
+	if os.Getenv("PI_MODELS") == "1" {
+		internal := &http.Server{Addr: ":8081", Handler: models(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second}
+		go func() { log.Fatal(internal.ListenAndServe()) }()
 	}
 	log.Fatal(server.ListenAndServe())
 }
