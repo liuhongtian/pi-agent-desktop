@@ -46,7 +46,8 @@ import { useFonts } from "@/hooks/useFonts";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useMenuNavigation } from "@/hooks/useMenuNavigation";
-import { APP_PREF_KEYS, getPref, getPrefBool, getPrefJson, setPref } from "@/lib/app-prefs";
+import { APP_PREF_KEYS, getPref, getPrefBool, getPrefJson, onRemotePref, setPref } from "@/lib/app-prefs";
+import { syncRemotePreferences } from "@/lib/remote-preferences";
 import { useViewportHeight } from "@/hooks/useViewportHeight";
 import { useResizablePanel } from "@/hooks/useResizablePanel";
 import { useDesktopConnection } from "@/lib/desktop-connection";
@@ -173,6 +174,9 @@ export function AppShell() {
   // sun/moon toggle was removed — theme selection lives in Settings → General.
   useTheme();
   useFonts();
+  useEffect(() => {
+    if (!desktopMode) return syncRemotePreferences();
+  }, [desktopMode]);
   const { locale, t: translate } = useI18n();
   const isMobile = useIsMobile();
   useViewportHeight();
@@ -193,6 +197,9 @@ export function AppShell() {
   useEffect(() => {
     // Opt-out pref: absent storage means enabled (default on).
     setQuoteSelectionEnabled(getPrefBool(APP_PREF_KEYS.quoteSelectionEnabled, true));
+    return onRemotePref(key => {
+      if (key === APP_PREF_KEYS.quoteSelectionEnabled) setQuoteSelectionEnabled(getPrefBool(key, true));
+    });
   }, []);
   const handleQuoteSelectionChange = useCallback((enabled: boolean) => {
     setQuoteSelectionEnabled(enabled);

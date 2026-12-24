@@ -16,6 +16,8 @@ interface ProjectPickerProps {
   onSelectCwd: (cwd: string) => void;
   /** "block" fills its container (sidebar empty state); "inline" is a compact toolbar trigger. */
   variant?: "block" | "inline";
+  /** In a modal, show the choices in flow without a second trigger. */
+  onDismiss?: () => void;
   disabled?: boolean;
 }
 
@@ -74,7 +76,7 @@ export async function selectProjectDirectoryNative(selectedCwd: string | null, h
   return data.cwd ?? path;
 }
 
-export function ProjectPicker({ recentProjects, selectedCwd, selectedProject, homeDir, onSelectCwd, variant = "block", disabled }: ProjectPickerProps) {
+export function ProjectPicker({ recentProjects, selectedCwd, selectedProject, homeDir, onSelectCwd, variant = "block", disabled, onDismiss }: ProjectPickerProps) {
   const { t } = useI18n();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [dropdownRect, setDropdownRect] = useState<{ top: number; left: number; width: number } | null>(null);
@@ -92,6 +94,14 @@ export function ProjectPicker({ recentProjects, selectedCwd, selectedProject, ho
   }, []);
 
   useEffect(() => {
+    if (onDismiss) {
+      if (customPathOpen) return;
+      const dismiss = (event: KeyboardEvent) => {
+        if (event.key === "Escape" && !event.isComposing && !event.defaultPrevented) onDismiss();
+      };
+      document.addEventListener("keydown", dismiss);
+      return () => document.removeEventListener("keydown", dismiss);
+    }
     if (!dropdownOpen) return;
     const handler = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
@@ -100,7 +110,7 @@ export function ProjectPicker({ recentProjects, selectedCwd, selectedProject, ho
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
-  }, [dropdownOpen, closeDropdown]);
+  }, [dropdownOpen, closeDropdown, onDismiss, customPathOpen]);
 
   const commitCustomPath = useCallback(async (candidate: string): Promise<boolean> => {
     const path = candidate.trim();
@@ -211,7 +221,7 @@ export function ProjectPicker({ recentProjects, selectedCwd, selectedProject, ho
 
   return (
     <div ref={dropdownRef} style={{ position: "relative", width: isInline ? undefined : "100%" }}>
-      <button
+      {!onDismiss && <button
         type="button"
         className={isInline ? "native-toolbar-button" : "sidebar-header-row"}
         disabled={disabled}
@@ -278,9 +288,9 @@ export function ProjectPicker({ recentProjects, selectedCwd, selectedProject, ho
             </svg>
           </>
         )}
-      </button>
+      </button>}
 
-      <AnimatedDropdown className="native-popover app-menu" open={dropdownOpen} style={panelStyle}>
+      <AnimatedDropdown className="native-popover app-menu" open={!!onDismiss || dropdownOpen} style={onDismiss ? { position: "static" } : panelStyle}>
         {showProjectFilter && (
           <div style={{ padding: "6px 8px", borderBottom: "var(--hairline) solid var(--border)" }}>
             <input
@@ -290,7 +300,7 @@ export function ProjectPicker({ recentProjects, selectedCwd, selectedProject, ho
                 if (e.key === "Escape" && !isImeComposing(e)) {
                   e.stopPropagation();
                   if (projectFilter) setProjectFilter("");
-                  else closeDropdown();
+                  else (onDismiss ?? closeDropdown)();
                 }
               }}
               placeholder={t("sidebar.filterProjects")}
@@ -377,6 +387,7 @@ export function ProjectPicker({ recentProjects, selectedCwd, selectedProject, ho
 
         {/* Open a folder: native dialog on desktop, browsable picker on web */}
         <button
+          autoFocus={!!onDismiss && !showProjectFilter}
           className="project-picker-option"
           onClick={(e) => {
             e.stopPropagation();
@@ -403,6 +414,11 @@ export function ProjectPicker({ recentProjects, selectedCwd, selectedProject, ho
           </svg>
           <span>{t("sidebar.openFolder")}</span>
         </button>
+        {onDismiss && (
+          <button type="button" className="project-picker-option" onClick={onDismiss}>
+            {t("i18n.cancel")}
+          </button>
+        )}
         {customPathError && isTauriDesktop() && (
           <div
             role="alert"

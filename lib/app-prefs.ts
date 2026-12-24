@@ -14,6 +14,10 @@ export const APP_PREF_KEYS = {
   chatBackground: "pi-chat-background",
   phrases: "pi-phrases",
   locale: "pi-locale",
+  chatWidth: "pi-chat-content-width",
+  chatFontSize: "pi-chat-content-font-size",
+  enterSendMode: "pi-enter-send-mode",
+  thinkingExpanded: "pi-thinking-expanded",
   soundEnabled: "pi-sound-enabled",
   quoteSelectionEnabled: "pi-quote-selection-enabled",
   sidebarWidth: "pi-sidebar-width",
@@ -72,8 +76,32 @@ export const APP_PREF_KEYS = {
 
 export type AppPrefKey = (typeof APP_PREF_KEYS)[keyof typeof APP_PREF_KEYS];
 
+const writes = new Set<(key: AppPrefKey, value: string) => void>();
+const remoteListeners = new Set<(key: AppPrefKey) => void>();
+const remoteValues = new Map<AppPrefKey, string>();
+
+export function onPrefWrite(listener: (key: AppPrefKey, value: string) => void) {
+  writes.add(listener);
+  return () => { writes.delete(listener); };
+}
+
+export function onRemotePref(listener: (key: AppPrefKey) => void) {
+  remoteListeners.add(listener);
+  return () => { remoteListeners.delete(listener); };
+}
+
+// Keep an in-memory snapshot even if storage is blocked or another tab has
+// already written the same value. Remote updates must never trigger a save.
+export function applyRemotePref(key: AppPrefKey, value: string) {
+  if (remoteValues.get(key) === value) return;
+  remoteValues.set(key, value);
+  try { window.localStorage.setItem(key, value); } catch { /* private mode */ }
+  remoteListeners.forEach(listener => listener(key));
+}
+
 export function getPref(key: AppPrefKey): string | null {
   if (typeof window === "undefined") return null;
+  if (remoteValues.has(key)) return remoteValues.get(key)!;
   try {
     return window.localStorage.getItem(key);
   } catch {
@@ -83,11 +111,13 @@ export function getPref(key: AppPrefKey): string | null {
 
 export function setPref(key: AppPrefKey, value: string): void {
   if (typeof window === "undefined") return;
+  if (remoteValues.has(key)) remoteValues.set(key, value);
   try {
     window.localStorage.setItem(key, value);
   } catch {
     // private mode / quota
   }
+  writes.forEach(listener => listener(key, value));
 }
 
 export function removePref(key: AppPrefKey): void {

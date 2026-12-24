@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { APP_PREF_KEYS, getPref, setPref } from "@/lib/app-prefs";
+import { APP_PREF_KEYS, getPref, onRemotePref, setPref } from "@/lib/app-prefs";
 import { isTauriDesktop } from "@/lib/desktop-updater";
 
 function playTone(ctx: AudioContext) {
@@ -31,6 +31,9 @@ export function useAudio() {
   });
 
   const enabledRef = useRef(enabled);
+  useEffect(() => onRemotePref(key => {
+    if (key === APP_PREF_KEYS.soundEnabled) setEnabled(getPref(key) === "true");
+  }), []);
   useEffect(() => { enabledRef.current = enabled; }, [enabled]);
 
   // Reuse a single AudioContext. Browsers may suspend it until a user gesture;

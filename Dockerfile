@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:22-bookworm-slim AS build
+FROM node:24-bookworm-slim AS build
 
 WORKDIR /app
 
@@ -14,7 +14,7 @@ RUN npm run build
 # What the npm package holds, as `files` in package.json: no build cache, no dev dependencies.
 RUN rm -rf .next/cache && find .next -name '*.js.map' -delete && npm prune --omit=dev
 
-FROM node:22-bookworm-slim AS runtime
+FROM node:24-bookworm-slim AS base
 ENV NODE_ENV=production \
     HOME=/home/node \
     PORT=30141 \
@@ -34,7 +34,17 @@ RUN node -e "require('fs').writeFileSync('/tmp/node-ca.crt',require('tls').rootC
     && mkdir -p /workspace \
     && chown -R node:node /home/node/.pi /home/node/.agents /home/node/pi-cwd /workspace
 
+FROM base AS extensions
+WORKDIR /app/tenant-extensions
+COPY deploy/tenants/extensions/package*.json ./
+RUN npm ci --legacy-peer-deps --ignore-scripts --omit=dev --no-audit --no-fund --engine-strict
+RUN apt-get update && apt-get install -y --no-install-recommends g++ make \
+    && npm_config_nodedir=/usr/local npm rebuild better-sqlite3 tree-sitter tree-sitter-qmljs \
+    && node -e "require('better-sqlite3')(':memory:').close(); require('tree-sitter'); require('tree-sitter-qmljs')"
+
+FROM base AS runtime
 WORKDIR /app
+COPY --from=extensions /app/tenant-extensions ./tenant-extensions
 COPY --from=build --chown=node:node /app/bin ./bin
 COPY --from=build --chown=node:node /app/lib/browser-open.js ./lib/browser-open.js
 COPY --from=build --chown=node:node /app/.next ./.next
@@ -42,6 +52,8 @@ COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/next.config.ts /app/package.json ./
 USER node
+COPY scripts/verify-tenant-extensions.mjs ./scripts/verify-tenant-extensions.mjs
+RUN --network=none node scripts/verify-tenant-extensions.mjs
 # Verify the CLI and its runtime imports before publishing the image.
 RUN node bin/pi-web.js --help > /dev/null
 

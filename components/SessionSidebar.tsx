@@ -2600,13 +2600,13 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
               selectedProject={null}
               homeDir={homeDir}
               onSelectCwd={(cwd) => void continueChatInProject(continueChat, cwd)}
-              variant="block"
+              onDismiss={() => setContinueChat(null)}
             />
           </div>
         </div>
       )}
       {projectPickerOpen && (
-        <div className="project-picker-modal-overlay" role="dialog" aria-modal="true" onClick={() => setProjectPickerOpen(false)}>
+        <div className="project-picker-modal-overlay" role="dialog" aria-modal="true" aria-label={t("sidebar.addProject")} onClick={() => setProjectPickerOpen(false)}>
           <div className="project-picker-modal-shell" onClick={(e) => e.stopPropagation()}>
             <ProjectPicker
               recentProjects={recentProjects}
@@ -2617,7 +2617,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
                 activateProject(cwd);
                 setProjectPickerOpen(false);
               }}
-              variant="block"
+              onDismiss={() => setProjectPickerOpen(false)}
             />
           </div>
         </div>

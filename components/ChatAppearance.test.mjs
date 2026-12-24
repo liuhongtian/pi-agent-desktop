@@ -8,6 +8,7 @@ const chatInput = await readFile(new URL("./ChatInput.tsx", import.meta.url), "u
 const settingsPanel = await readFile(new URL("./SettingsPanel.tsx", import.meta.url), "utf8");
 const globals = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
 const chatAppearanceHook = await readFile(new URL("../hooks/useChatAppearance.ts", import.meta.url), "utf8");
+const appPrefs = await readFile(new URL("../lib/app-prefs.ts", import.meta.url), "utf8");
 const jiti = createJiti(import.meta.url);
 const { clampChatContentWidth, clampChatContentFontSize } = await jiti.import("../hooks/useChatAppearance.ts");
 
@@ -28,8 +29,10 @@ test("General chat settings own the chat width preference", () => {
   assert.match(settingsPanel, /min=\{CHAT_CONTENT_WIDTH_MIN\}/);
   assert.match(settingsPanel, /max=\{CHAT_CONTENT_WIDTH_MAX\}/);
   assert.match(settingsPanel, /step=\{10\}/);
-  assert.match(chatAppearanceHook, /pi-chat-content-width/);
-  assert.match(chatAppearanceHook, /localStorage\.setItem/);
+  assert.match(chatAppearanceHook, /CHAT_CONTENT_WIDTH_STORAGE_KEY = APP_PREF_KEYS\.chatWidth/);
+  assert.match(chatAppearanceHook, /setPref\(key === "width" \? CHAT_CONTENT_WIDTH_STORAGE_KEY/);
+  assert.match(appPrefs, /chatWidth: "pi-chat-content-width"/);
+  assert.match(appPrefs, /localStorage\.setItem\(key, value\)/);
 });
 
 test("chat width validation preserves the default and supported range", () => {

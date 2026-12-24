@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { APP_PREF_KEYS, getPref, setPref } from "@/lib/app-prefs";
+import { APP_PREF_KEYS, getPref, onRemotePref, setPref } from "@/lib/app-prefs";
 
 /**
  * Whether a turn's working steps show their thinking rows. Hidden by default:
@@ -19,7 +19,9 @@ function readStored(): boolean {
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
+  const unsubscribe = onRemotePref(key => { if (key === APP_PREF_KEYS.processThinking) listener(); });
   return () => {
+    unsubscribe();
     listeners.delete(listener);
   };
 }

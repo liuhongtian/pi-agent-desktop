@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { APP_PREF_KEYS, getPref, setPref } from "@/lib/app-prefs";
+import { APP_PREF_KEYS, getPref, onRemotePref, setPref } from "@/lib/app-prefs";
 import { getLocalePlugin, getSupportedLocales } from "@/lib/i18n/registry";
 import { translateMessage } from "@/lib/i18n/format";
 import type { Locale, LocalePlugin, TranslationParams } from "@/lib/i18n/types";
@@ -47,10 +47,14 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const messages = useMemo(() => getMessages(), []);
 
   useEffect(() => {
-    const next = readInitialLocale();
-    setLocaleState(next);
-    document.documentElement.lang = next;
+    const restore = () => {
+      const next = readInitialLocale();
+      setLocaleState(next);
+      document.documentElement.lang = next;
+    };
+    restore();
     setHydrated(true);
+    return onRemotePref(key => { if (key === APP_PREF_KEYS.locale) restore(); });
   }, []);
 
   const setLocale = useCallback((next: Locale) => {

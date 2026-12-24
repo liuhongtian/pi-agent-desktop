@@ -15,7 +15,7 @@ export function shouldShowWindowsDrivePicker(
 }
 
 export function getBrowseStartDirectory(directory?: string): string {
-  return directory || userHome();
+  return directory || (process.env.PI_TENANT_WORKSPACE === "/workspace" ? "/workspace" : userHome());
 }
 
 export function getWindowsDriveCandidates(): BrowsableDirectory[] {

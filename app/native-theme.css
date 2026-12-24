@@ -2782,7 +2782,7 @@ html.dark .sidebar-view-switcher-thumb {
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-dialog);
-  overflow: hidden;
+  overflow: auto;
   display: flex;
   flex-direction: column;
 }

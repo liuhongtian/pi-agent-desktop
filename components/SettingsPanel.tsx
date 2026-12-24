@@ -29,6 +29,7 @@ import { applyUiPlatform } from "@/lib/ui-platform";
 import {
   isThinkingExpandedByDefault,
   setThinkingExpandedByDefault,
+  THINKING_EXPANDED_EVENT,
 } from "@/lib/thinking-expansion-preference";
 import { ModelsConfig } from "./ModelsConfig";
 import { SkillsConfig } from "./SkillsConfig";
@@ -114,6 +115,9 @@ function ChatSettings({
   const [thinkingExpanded, setThinkingExpanded] = useState(false);
   useEffect(() => {
     setThinkingExpanded(isThinkingExpandedByDefault());
+    const restore = () => setThinkingExpanded(isThinkingExpandedByDefault());
+    window.addEventListener(THINKING_EXPANDED_EVENT, restore);
+    return () => window.removeEventListener(THINKING_EXPANDED_EVENT, restore);
   }, []);
 
   return (

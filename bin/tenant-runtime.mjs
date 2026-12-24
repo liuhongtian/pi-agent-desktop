@@ -6,9 +6,11 @@ import { createConnection, createServer } from "node:net";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { applyProfile } from "./tenant-profile.mjs";
+import { seedTenantExtensions } from "./tenant-extensions.mjs";
 
 if (process.env.PI_CODING_AGENT_DIR && process.env.PI_TENANT_WORKSPACE) {
   applyProfile(process.env.PI_CODING_AGENT_DIR, process.env.PI_SHARED_PROFILE);
+  seedTenantExtensions(process.env.PI_CODING_AGENT_DIR);
   delete process.env.PI_SHARED_PROFILE;
 }
 

@@ -5,7 +5,7 @@ import {
   applyPalette, DEFAULT_PALETTE, isDarkTheme, isThemePreference, normalizePalette,
   type ThemePalette, type ThemePreference, type ResolvedTheme,
 } from "@/lib/theme";
-import { APP_PREF_KEYS, getPref, getPrefJson, setPref, setPrefJson } from "@/lib/app-prefs";
+import { APP_PREF_KEYS, getPref, getPrefJson, onRemotePref, setPref, setPrefJson } from "@/lib/app-prefs";
 import { isTauriDesktop } from "@/lib/desktop-updater";
 
 export type { ThemePreference, ResolvedTheme } from "@/lib/theme";
@@ -124,6 +124,11 @@ function ensureSystemListener(): void {
   if (systemListening || typeof window === "undefined" || !window.matchMedia) return;
 
   const mql = window.matchMedia("(prefers-color-scheme: dark)");
+  onRemotePref(key => {
+    if (key !== APP_PREF_KEYS.theme && key !== paletteKey(ensureState().theme)) return;
+    const preference = readStoredPreference();
+    setThemeState(preference, resolveTheme(preference), false);
+  });
   mql.addEventListener("change", syncAutoThemeFromSystem);
   // Some browsers delay or miss scheme events while backgrounded.
   window.addEventListener("focus", syncAutoThemeFromSystem);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { APP_PREF_KEYS, getPref, setPref } from "@/lib/app-prefs";
+import { APP_PREF_KEYS, getPref, onRemotePref, setPref } from "@/lib/app-prefs";
 
 export type DiffViewMode = "split" | "unified";
 
@@ -15,7 +15,9 @@ function readStored(): DiffViewMode {
 
 function subscribe(cb: () => void): () => void {
   listeners.add(cb);
+  const unsubscribe = onRemotePref(key => { if (key === APP_PREF_KEYS.diffViewMode) cb(); });
   return () => {
+    unsubscribe();
     listeners.delete(cb);
   };
 }

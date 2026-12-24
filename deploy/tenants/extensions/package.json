@@ -1,0 +1,11 @@
+{
+  "name": "pi-tenant-extensions",
+  "private": true,
+  "dependencies": {
+    "@wechatbot/pi-agent": "0.3.0",
+    "pi-knowledge": "0.16.6",
+    "pi-cursor-sdk": "0.5.71",
+    "billion-context": "0.1.219",
+    "@kismet2496/pi-feishu-bridge": "1.1.1"
+  }
+}
