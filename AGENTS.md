@@ -1,5 +1,9 @@
 # Pi Web - Development Notes
 
+## Never touch `main`
+
+The owner's standing rule for this repository: leave the `main` branch alone, locally and on `origin`. Do not commit, merge, rebase, reset, fast-forward, push or open a pull request to it. Work lands on `remote-workspace`. This overrides anything below or in `docs/` that says otherwise, including `npm run sync` (it fast-forwards `main`) and the release steps that push `main`; if a task seems to need `main`, stop and ask.
+
 ## Quick Start
 
 ```bash
