@@ -3,7 +3,13 @@ import { automationState, behaviorDefaultsPath, behaviorScope, saveBehavior, Ses
 import type { ExtensionRunner } from "@earendil-works/pi-coding-agent";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { createAgentSessionFromServices, createAgentSessionServices, getAgentDir, initTheme, SessionManager, SettingsManager, Theme, type ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { KeybindingsManager as TuiKeybindingsManager, TUI_KEYBINDINGS } from "@earendil-works/pi-tui";
+import {
+  KeybindingsManager as TuiKeybindingsManager,
+  TUI_KEYBINDINGS,
+  visibleWidth,
+  type TuiMouseEvent,
+  type TuiMouseEventResult,
+} from "@earendil-works/pi-tui";
 import { randomUUID } from "crypto";
 import { existsSync, mkdirSync, realpathSync, statSync, writeFileSync } from "fs";
 import { dirname, join, resolve } from "path";
@@ -59,6 +65,8 @@ import {
   type ExtensionCommandContextActionsLike,
 } from "./session-replacement";
 import { extensionUiTheme } from "./extension-ui-theme";
+import { stripAnsi } from "./ansi";
+import type { CustomPanelClick } from "./custom-panel-mouse";
 import { createHeadlessCustomUiTui, DEFAULT_CUSTOM_UI_COLUMNS, type HeadlessCustomUiTui } from "./custom-ui-terminal";
 import {
   createSubagentExtension,
@@ -219,6 +227,7 @@ type PendingUiResponse = {
 type CustomUiComponent = {
   render: (width: number) => string[];
   handleInput?: (data: string) => void;
+  handleMouse?: (event: TuiMouseEvent) => TuiMouseEventResult | undefined;
   dispose?: () => void;
   invalidate?: () => void;
 };
@@ -239,9 +248,20 @@ type ActiveExtensionWidget = {
   rendered: boolean;
 };
 
+/** pi-tui's TuiMouseDispatchTarget, which it does not export. */
+type CustomUiMouseTarget = {
+  component: CustomUiComponent;
+  originX: number;
+  originY: number;
+  width: number;
+  height: number;
+};
+
 type ActiveCustomUi = {
   component: CustomUiComponent;
   width: number;
+  /** What the page shows: a click is on one of these lines. */
+  lines: string[];
   resolve: (value: unknown) => void;
   settled: boolean;
 };
@@ -386,6 +406,7 @@ const COMMANDS_ALLOWED_DURING_SESSION_REPLACEMENT = new Set([
   "get_commands",
   "extension_ui_response",
   "extension_ui_input",
+  "extension_ui_mouse",
 ]);
 
 export interface RpcSessionStartOptions {
@@ -2417,6 +2438,11 @@ export class AgentSessionWrapper {
         return null;
       }
 
+      case "extension_ui_mouse": {
+        this.handleExtensionUiMouse(command.id as string, command as Partial<CustomPanelClick>);
+        return null;
+      }
+
       case "set_auto_retry": {
         return await this.changeBehavior({ autoRetry: command.enabled });
       }
@@ -2888,6 +2914,7 @@ export class AgentSessionWrapper {
     } catch (error) {
       lines = [`Extension custom UI render failed: ${error instanceof Error ? error.message : String(error)}`];
     }
+    custom.lines = lines;
     const event = {
       type: "extension_ui_request",
       id,
@@ -2931,6 +2958,67 @@ export class AgentSessionWrapper {
         type: "extension_error",
         extensionPath: `custom-ui:${id}`,
         event: "custom_ui_input",
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  /**
+   * A left click on a custom panel, sent to the component as pi's fullscreen TUI sends one:
+   * press, release to whoever took the press, then click.
+   */
+  private handleExtensionUiMouse(id: string, click: Partial<CustomPanelClick>): void {
+    const custom = this.activeCustomUis.get(id);
+    if (!custom?.component.handleMouse) return;
+    const { row, char } = click;
+    if (!Number.isInteger(row) || !Number.isInteger(char) || char! < 0) return;
+    const line = custom.lines[row!];
+    if (line === undefined) return;
+
+    const x = visibleWidth(stripAnsi(line).slice(0, char));
+    let target: CustomUiMouseTarget = {
+      component: custom.component,
+      originX: 0,
+      originY: 0,
+      width: custom.width,
+      height: custom.lines.length,
+    };
+    const send = (type: "press" | "release" | "click") => {
+      if (!this.activeCustomUis.has(id)) return undefined;
+      const result = target.component.handleMouse?.({
+        type,
+        button: "left",
+        x: x - target.originX,
+        y: row! - target.originY,
+        screenX: x,
+        screenY: row!,
+        width: target.width,
+        height: target.height,
+        shift: click.shift === true,
+        alt: click.alt === true,
+        ctrl: click.ctrl === true,
+        ...(type === "click" ? { clickCount: click.clickCount ?? 1 } : {}),
+      });
+      return result && (result.handled || result.capture || result.focus) ? result : undefined;
+    };
+
+    try {
+      const pressed = send("press");
+      let render = pressed ? pressed.render !== false : false;
+      if (pressed) {
+        // A container answers with the child it passed the press to; the rest goes to that child.
+        if ("target" in pressed) target = pressed.target as CustomUiMouseTarget;
+        render = send("release")?.render === true || render;
+      }
+      const clicked = send("click");
+      if (clicked && clicked.render !== false) render = true;
+      if (render && this.activeCustomUis.has(id)) this.emitCustomUiRender(id, custom);
+    } catch (error) {
+      this.closeCustomUi(id, undefined);
+      this.emit({
+        type: "extension_error",
+        extensionPath: `custom-ui:${id}`,
+        event: "custom_ui_mouse",
         error: error instanceof Error ? error.message : String(error),
       });
     }
@@ -2993,6 +3081,7 @@ export class AgentSessionWrapper {
           const custom: ActiveCustomUi = {
             component: component as CustomUiComponent,
             width,
+            lines: [],
             resolve: (value) => finish(value as T),
             settled: false,
           };

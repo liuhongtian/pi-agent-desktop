@@ -8,7 +8,8 @@ import { createPortal } from "react-dom";
 import type { UnavailableWorkspaceNotice } from "@/lib/workspace-availability";
 import type { AgentMessage, AssistantContentBlock, AssistantMessage, BashExecutionMessage, BlockingExtensionUiRequest, ExtensionUiRequest, LeafChangeOptions, SessionInfo, SessionTreeNode, SessionWorkspaceKind, ToolResultMessage } from "@/lib/types";
 import type { FileLinkTarget } from "@/lib/file-links";
-import { normalizeCustomPanelLines } from "@/lib/ansi";
+import { layoutCustomPanelLines } from "@/lib/ansi";
+import { panelTextPointAt, type CustomPanelClick } from "@/lib/custom-panel-mouse";
 import { asBracketedPaste, toTerminalKeyData } from "@/lib/terminal-input";
 import { isHiddenRelation, SIDE_BOUNDARY_MESSAGE_TYPE } from "@/lib/session-family";
 import { EXTENSION_DIALOG_BASE_WIDTH, fitExtensionDialogWidth } from "@/lib/extension-dialog-fit";
@@ -346,7 +347,7 @@ export function ChatWindow({ session, workspaceKind, searchTarget, onSearchTarge
     retryInfo, contextUsage, forkingEntryId, summarizationRetry, automation, handleSetAutomation,
     isCompacting, compactError, compactNotice, compactResult, displayModel: displayModelValue, modelSwitching, sessionStats,
     slashCommands, slashCommandsLoading, queuedMessages,
-    notices, extensionDialog, waitingExtensionDialogCount, extensionCustomUi, waitingExtensionCustomUiCount, extensionStatuses: pluginStatuses, extensionWidgets, respondToExtensionUi, sendExtensionCustomInput, setNoticePaused,
+    notices, extensionDialog, waitingExtensionDialogCount, extensionCustomUi, waitingExtensionCustomUiCount, extensionStatuses: pluginStatuses, extensionWidgets, respondToExtensionUi, sendExtensionCustomInput, sendExtensionCustomClick, setNoticePaused,
     isAutoModelSelection,
     isAutoThinkingSelection,
     defaultModel,
@@ -1420,7 +1421,7 @@ export function ChatWindow({ session, workspaceKind, searchTarget, onSearchTarge
           <ExtensionDialog key={extensionDialog.id} request={extensionDialog} waitingCount={waitingExtensionDialogCount} onRespond={respondToExtensionUi} />
         )}
         {extensionCustomUi && (
-          <ExtensionCustomPanel key={extensionCustomUi.id} request={extensionCustomUi} waitingCount={waitingExtensionCustomUiCount} onInput={sendExtensionCustomInput} />
+          <ExtensionCustomPanel key={extensionCustomUi.id} request={extensionCustomUi} waitingCount={waitingExtensionCustomUiCount} onInput={sendExtensionCustomInput} onClick={sendExtensionCustomClick} />
         )}
         {isEmptyNew && (
           <div className="my-auto w-full min-w-0" style={{ paddingInline: scrollbarGutter }}>
@@ -2445,17 +2446,21 @@ function ExtensionCustomPanel({
   request,
   waitingCount,
   onInput,
+  onClick,
 }: {
   request: ExtensionCustomRequest;
   /** Further custom panels queued behind this one; each opens after this one closes. */
   waitingCount: number;
   onInput: (request: ExtensionCustomRequest, data: string) => void;
+  onClick: (request: ExtensionCustomRequest, click: CustomPanelClick) => void;
 }) {
   const { t } = useI18n();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const composingRef = useRef(false);
   const [collapsed, setCollapsed] = useState(false);
-  const displayLines = normalizeCustomPanelLines(request.lines);
+  const pressRef = useRef<{ x: number; y: number } | null>(null);
+  const panelLines = layoutCustomPanelLines(request.lines);
+  const displayLines = panelLines.map((line) => line.text);
   const summary = displayLines.find((line) => line.trim())?.trim();
 
   useEffect(() => {
@@ -2631,6 +2636,27 @@ function ExtensionCustomPanel({
           </div>
         </div>
         <pre
+          onMouseDown={(event) => {
+            pressRef.current = { x: event.clientX, y: event.clientY };
+          }}
+          onClick={(event) => {
+            // A drag selects the panel's text and a link opens; neither is the component's click.
+            const press = pressRef.current;
+            pressRef.current = null;
+            if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 4) return;
+            if ((event.target as HTMLElement).closest("a")) return;
+            const point = panelTextPointAt(event.currentTarget, event.clientX, event.clientY);
+            const line = point && panelLines[point.line];
+            if (!line) return;
+            onClick(request, {
+              row: line.row,
+              char: line.dropped + point.char,
+              clickCount: event.detail > 0 ? ((event.detail - 1) % 3) + 1 : 1,
+              shift: event.shiftKey,
+              alt: event.altKey,
+              ctrl: event.ctrlKey,
+            });
+          }}
           style={{
             margin: 0,
             padding: 14,

@@ -55,6 +55,7 @@ import {
   retainExtensionUiRequests,
   upsertExtensionUiRequest,
 } from "@/lib/extension-ui-queue";
+import type { CustomPanelClick } from "@/lib/custom-panel-mouse";
 import {
   CHAT_SCROLL_REATTACH_TOLERANCE,
   CHAT_SCROLL_TAIL_TOLERANCE,
@@ -1412,19 +1413,26 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     }
   }, [applyNewSessionStartState]);
 
-  const sendExtensionCustomInput = useCallback(async (request: ExtensionUiCustomRequest, data: string) => {
+  // One request at a time per panel: each key is its own POST, and parallel ones can arrive out
+  // of order (fast typing came out scrambled, and a click could overtake the text before it).
+  const extensionCustomSendRef = useRef<{ id: string; tail: Promise<void> } | null>(null);
+  const sendExtensionCustomCommand = useCallback((id: string, command: Record<string, unknown>) => {
     const sid = sessionIdRef.current;
     if (!sid) return;
-    try {
-      await sendAgentCommand(sid, {
-        type: "extension_ui_input",
-        id: request.id,
-        data,
-      });
-    } catch (e) {
-      console.error("Failed to send extension custom UI input:", e);
-    }
+    const previous = extensionCustomSendRef.current;
+    const tail = (previous?.id === id ? previous.tail : Promise.resolve())
+      .then(() => sendAgentCommand(sid, { ...command, id }))
+      .then(() => {}, (e) => console.error("Failed to send extension custom UI input:", e));
+    extensionCustomSendRef.current = { id, tail };
   }, []);
+
+  const sendExtensionCustomInput = useCallback((request: ExtensionUiCustomRequest, data: string) => {
+    sendExtensionCustomCommand(request.id, { type: "extension_ui_input", data });
+  }, [sendExtensionCustomCommand]);
+
+  const sendExtensionCustomClick = useCallback((request: ExtensionUiCustomRequest, click: CustomPanelClick) => {
+    sendExtensionCustomCommand(request.id, { type: "extension_ui_mouse", ...click });
+  }, [sendExtensionCustomCommand]);
 
   const addNotice = useCallback((notice: { id?: string; message: string; type?: NoticeType; durationMs?: number }) => {
     const message = notice.message.trim();
@@ -3469,7 +3477,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     retryInfo, contextUsage, systemPrompt, forkingEntryId, retryLoad, dismissModelScopeWarnings,
     isCompacting, compactError, compactNotice, compactResult, currentModel, displayModel, modelSwitching, sessionStats,
     slashCommands, slashCommandsLoading, queuedMessages,
-    notices: noticeState.visible, addNotice, extensionDialog, waitingExtensionDialogCount, extensionCustomUi, waitingExtensionCustomUiCount, extensionStatuses, extensionWidgets, respondToExtensionUi, sendExtensionCustomInput,
+    notices: noticeState.visible, addNotice, extensionDialog, waitingExtensionDialogCount, extensionCustomUi, waitingExtensionCustomUiCount, extensionStatuses, extensionWidgets, respondToExtensionUi, sendExtensionCustomInput, sendExtensionCustomClick,
     isAutoModelSelection: isNew && newSessionModel === null,
     isAutoThinkingSelection: isNew && newSessionThinkingLevel === null,
     defaultModel: newSessionDefaultModel,

@@ -1,11 +1,14 @@
 const ANSI_ESCAPE_RE = /\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1B\\))/g;
 const ANSI_ESCAPE_AT_START_RE = /^\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1B\\))/;
 const TUI_CURSOR_MARKER_RE = /\x1B_pi:c\x07/g;
+/** The cell pi's TUI draws its own cursor in: FAKE_CURSOR_START, the character, FAKE_CURSOR_END. */
+const TUI_FAKE_CURSOR_RE = /\x1B_pi:fc\x07(.*?)(?:\x1B_pi:\/fc\x07|$)/g;
+const TUI_CURSOR_MARKERS_RE = /\x1B_pi:(?:c|\/?fc)\x07/g;
 
 export function stripAnsi(text: string): string {
   // Called on whole streamed replies: text with no ESC skips both scans.
   if (!text.includes("\x1B")) return text;
-  return text.replace(TUI_CURSOR_MARKER_RE, "").replace(ANSI_ESCAPE_RE, "");
+  return text.replace(TUI_CURSOR_MARKERS_RE, "").replace(ANSI_ESCAPE_RE, "");
 }
 
 function visibleCharPositions(text: string): Array<{ start: number; end: number; char: string }> {
@@ -57,20 +60,44 @@ function trimEndVisibleSpaces(text: string): string {
   }
 }
 
-export function normalizeCustomPanelLines(lines: string[]): string[] {
-  const horizontalFrameLine = /^[┌├└╭╰][─┬┴┼]+[┐┤┘╮╯]$/;
-  const normalized: string[] = [];
+/**
+ * Draws pi's fake cursor in what AnsiText can show, one character for one: ansi_up has no
+ * inverse video, and a cursor on a space would be trimmed with the padding behind it.
+ */
+function drawFakeCursor(line: string): string {
+  return line.replace(TUI_FAKE_CURSOR_RE, (_match, cell: string) => (
+    stripAnsi(cell).trim() === "" ? "▏" : `\x1B[4m${cell}\x1B[24m`
+  ));
+}
 
-  for (const rawLine of lines) {
-    const lineWithoutCursor = rawLine.replace(TUI_CURSOR_MARKER_RE, "");
+export interface CustomPanelLine {
+  text: string;
+  /** Index of the line the component rendered. */
+  row: number;
+  /** Visible characters dropped from its start (the left border and its padding). */
+  dropped: number;
+}
+
+/** The lines a custom panel shows, each with its place in what the component rendered. */
+export function layoutCustomPanelLines(lines: string[]): CustomPanelLine[] {
+  const horizontalFrameLine = /^[┌├└╭╰][─┬┴┼]+[┐┤┘╮╯]$/;
+  const normalized: CustomPanelLine[] = [];
+
+  for (const [row, rawLine] of lines.entries()) {
+    const lineWithoutCursor = drawFakeCursor(rawLine.replace(TUI_CURSOR_MARKER_RE, ""));
     const plain = stripAnsi(lineWithoutCursor).trimEnd();
     if (horizontalFrameLine.test(plain)) continue;
 
     let line = lineWithoutCursor;
+    let dropped = 0;
     const first = firstVisibleChar(line);
     if (first === "│" || first === "┃") {
       line = removeVisibleCharAt(line, 0);
-      if (firstVisibleChar(line) === " ") line = removeVisibleCharAt(line, 0);
+      dropped = 1;
+      if (firstVisibleChar(line) === " ") {
+        line = removeVisibleCharAt(line, 0);
+        dropped = 2;
+      }
     }
 
     const rightBorderIndex = lastNonSpaceVisibleCharIndex(line);
@@ -79,10 +106,10 @@ export function normalizeCustomPanelLines(lines: string[]): string[] {
       line = removeVisibleCharAt(line, rightBorderIndex);
     }
 
-    normalized.push(trimEndVisibleSpaces(line));
+    normalized.push({ text: trimEndVisibleSpaces(line), row, dropped });
   }
 
-  while (normalized.length > 0 && stripAnsi(normalized[0]).trim() === "") normalized.shift();
-  while (normalized.length > 0 && stripAnsi(normalized[normalized.length - 1]).trim() === "") normalized.pop();
-  return normalized.length ? normalized : lines;
+  while (normalized.length > 0 && stripAnsi(normalized[0].text).trim() === "") normalized.shift();
+  while (normalized.length > 0 && stripAnsi(normalized[normalized.length - 1].text).trim() === "") normalized.pop();
+  return normalized.length ? normalized : lines.map((text, row) => ({ text, row, dropped: 0 }));
 }

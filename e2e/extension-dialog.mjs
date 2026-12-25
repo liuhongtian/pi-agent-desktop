@@ -32,6 +32,22 @@ export const extensionSource = `export default function (pi) {
           handleInput: (data) => { if (data === "\\x03") done("closed"); },
           invalidate() {},
         }), { overlay: true, overlayOptions: { width: 140 } });
+      } else if (mode === "click") {
+        // Boxed, wide characters before the target, and pi's fake cursor on the typed text.
+        let typed = "";
+        let count = 0;
+        result = await ctx.ui.custom((tui, theme, keybindings, done) => ({
+          render: () => ["╭──────────────────╮", "│ E2E clicks " + count + "     │", "│ 日期日期 [+] [ok] │", "│ > " + typed + "\x1b_pi:c\x07\x1b_pi:fc\x07 \x1b_pi:/fc\x07  │", "╰──────────────────╯"],
+          handleInput: (data) => { if (data === "\x03") done("closed"); else typed += data; },
+          handleMouse: (event) => {
+            if (event.type === "press") return { handled: true };
+            if (event.type !== "click" || event.y !== 2) return undefined;
+            if (event.x >= 11 && event.x < 14) count += 1;
+            else if (event.x >= 15 && event.x < 19) done(typed + " " + count);
+            return { handled: true };
+          },
+          invalidate() {},
+        }), { overlay: true, overlayOptions: { width: 40 } });
       } else {
         result = await ctx.ui[mode]("E2E " + mode, "Details");
       }
@@ -120,6 +136,41 @@ export async function checkExtensionDialogs(page, artifacts, width) {
       await panel.getByRole("button", { name: "Close", exact: true }).click();
       await panel.waitFor({ state: "hidden" });
       await finish("panel", "closed");
+    }
+
+    // A click reaches the character it is on, behind a removed border and wide characters;
+    // quick repeats all count, a drag does not, and keys arrive in the order typed.
+    {
+      await page.locator("textarea").last().fill("/e2e-dialog click");
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      const panel = page.getByRole("dialog").filter({ hasText: "E2E clicks" });
+      await panel.waitFor();
+      await page.keyboard.type("in order, all of it");
+      await panel.getByText("> in order, all of it▏").waitFor();
+      const center = (needle) => panel.locator("pre").evaluate((pre, text) => {
+        const node = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT, (item) => (
+          item.data.includes(text) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP
+        )).nextNode();
+        const range = document.createRange();
+        range.setStart(node, node.data.indexOf(text));
+        range.setEnd(node, node.data.indexOf(text) + text.length);
+        const rect = range.getBoundingClientRect();
+        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+      }, needle);
+      const plus = await center("[+]");
+      const dates = await center("日期日期");
+      await page.mouse.click(plus.x, plus.y, { clickCount: 2 });
+      await panel.getByText("E2E clicks 2").waitFor();
+      await page.mouse.click(dates.x, dates.y);
+      await page.mouse.move(dates.x, dates.y);
+      await page.mouse.down();
+      await page.mouse.move(plus.x, plus.y, { steps: 3 });
+      await page.mouse.up();
+      const ok = await center("[ok]");
+      await page.screenshot({ path: join(artifacts, `extension-click-${width}.png`) });
+      await page.mouse.click(ok.x, ok.y);
+      await panel.waitFor({ state: "hidden" });
+      await finish("click", "in order, all of it 2");
     }
 
     const timed = await start("timeout");

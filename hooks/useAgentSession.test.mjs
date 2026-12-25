@@ -906,3 +906,13 @@ test("the session load has a deadline and re-seeds a run already streaming", () 
   // output the wrapper holds in memory, not an empty bubble until the next delta.
   assert.match(loadSource, /if \(agentState\.running && liveState\?\.isStreaming\) \{\s*seedStreamingSnapshot\(liveState\.streamingMessage\);/);
 });
+
+test("sends a custom panel's keys and clicks one request at a time", () => {
+  const sendSource = source.slice(
+    source.indexOf("  const extensionCustomSendRef = useRef"),
+    source.indexOf("  const addNotice = useCallback"),
+  );
+  assert.match(sendSource, /\(previous\?\.id === id \? previous\.tail : Promise\.resolve\(\)\)\s+\.then\(\(\) => sendAgentCommand\(sid, \{ \.\.\.command, id \}\)\)/);
+  assert.match(sendSource, /sendExtensionCustomCommand\(request\.id, \{ type: "extension_ui_input", data \}\)/);
+  assert.match(sendSource, /sendExtensionCustomCommand\(request\.id, \{ type: "extension_ui_mouse", \.\.\.click \}\)/);
+});
