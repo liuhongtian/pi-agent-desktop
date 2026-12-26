@@ -12,7 +12,8 @@
  * Stored in localStorage; best-effort (silently ignored when unavailable).
  */
 
-const STORAGE_KEY = "pi-web:last-open-by-workspace";
+import { scopedKey } from "./workspace-scope.ts";
+const STORAGE_KEY = scopedKey("pi-web:last-open-by-workspace");
 
 interface StorageLike {
   getItem(key: string): string | null;

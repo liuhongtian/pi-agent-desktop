@@ -11,7 +11,8 @@ import { AppSelect } from "../AppSelect";
 type Choice = Pick<KnowledgeBase, "id" | "name"> & { vision?: boolean; sendTo?: string };
 const listeners = new Set<() => void>();
 const selections = new Map<string, Choice | null>();
-const storageKey = (key: string) => "pi-web:knowledge:" + key;
+import { scopedKey } from "../../lib/workspace-scope";
+const storageKey = (key: string) => scopedKey("pi-web:knowledge:" + key);
 
 function read(key?: string) {
   if (!key) return null;

@@ -1,6 +1,7 @@
 import { CONFIGURED_TOOL_PRESET, isToolPreset, type ToolPreset } from "./tool-presets";
 
-const STORAGE_KEY = "pi-tool-preset";
+import { scopedKey } from "./workspace-scope.ts";
+const STORAGE_KEY = scopedKey("pi-tool-preset");
 
 interface StorageLike {
   getItem(key: string): string | null;

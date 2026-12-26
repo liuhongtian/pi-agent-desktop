@@ -3,13 +3,13 @@ import { dirname, join } from "node:path";
 import { getPiWebSettingsPath } from "@/lib/artifact-settings";
 import { writePrivateFileAtomicSync } from "@/lib/atomic-file";
 import { isPhraseList } from "@/lib/phrases";
-import { isLocalRequest } from "@/lib/remote-access";
+import { hasInstanceAccess } from "@/lib/tenant-access";
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 
 const file = () => join(dirname(getPiWebSettingsPath()), "phrases.json");
 
 export async function GET(req: Request) {
-  if (!isLocalRequest(req) || !isApiRequestAllowed(req)) return new Response(null, { status: 403 });
+  if (!hasInstanceAccess(req) || !isApiRequestAllowed(req)) return new Response(null, { status: 403 });
   try {
     const path = file();
     const list = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : [];
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
 }
 
 export async function PUT(req: Request) {
-  if (!isLocalRequest(req) || !isApiRequestAllowed(req)) return new Response(null, { status: 403 });
+  if (!hasInstanceAccess(req) || !isApiRequestAllowed(req)) return new Response(null, { status: 403 });
   if (!hasJsonContentType(req)) return new Response(null, { status: 415 });
   const list = await req.json().catch(() => null);
   if (!isPhraseList(list)) return new Response(null, { status: 400 });

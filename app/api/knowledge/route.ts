@@ -1,5 +1,5 @@
 import { connectKnowledge, KnowledgeError, overview, resetKnowledgeConnection, runKnowledgeAction } from "@/lib/knowledge";
-import { isLocalRequest } from "@/lib/remote-access";
+import { hasInstanceAccess } from "@/lib/tenant-access";
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import { sanitizeErrorMessage } from "@/lib/telemetry/sanitize";
 import { userHome } from "@/lib/user-home";
@@ -9,7 +9,7 @@ function failure(error: string, status: number, detail?: string) {
 }
 
 async function handle(request: Request) {
-  if (!isApiRequestAllowed(request) || !isLocalRequest(request)) return failure("local", 403);
+  if (!isApiRequestAllowed(request) || !hasInstanceAccess(request)) return failure("local", 403);
   try {
     if (request.method === "GET") {
       return Response.json(await overview(await connectKnowledge(), request.signal), {

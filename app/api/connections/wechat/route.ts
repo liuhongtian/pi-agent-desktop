@@ -4,7 +4,7 @@ import { isAbsolute } from "node:path";
 import { forgetConnection, savedConnection } from "@/lib/connection-store";
 import { manageWechat, wechatCredentialsPath } from "@/lib/connection-restore";
 import { connectionProject } from "@/lib/connection-project";
-import { isLocalRequest } from "@/lib/remote-access";
+import { hasInstanceAccess } from "@/lib/tenant-access";
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import { getLiveRpcSession, startRpcSession } from "@/lib/rpc-manager";
 import { liveWechatConnections } from "@/lib/connection-status";
@@ -21,12 +21,12 @@ function error(status: number) {
 }
 
 export function GET(req: Request) {
-  if (!isApiRequestAllowed(req) || !isLocalRequest(req)) return error(403);
+  if (!isApiRequestAllowed(req) || !hasInstanceAccess(req)) return error(403);
   return Response.json(activeConnections(), { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: Request) {
-  if (!isApiRequestAllowed(req) || !isLocalRequest(req)) return error(403);
+  if (!isApiRequestAllowed(req) || !hasInstanceAccess(req)) return error(403);
   if (!hasJsonContentType(req)) return error(415);
   const body = await req.json().catch(() => null);
   try {

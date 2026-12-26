@@ -21,7 +21,7 @@ import { useMenuPlacement } from "@/hooks/useMenuPlacement";
 import type { MenuAnchor } from "@/lib/menu-placement";
 import { useScheduledRunNotifications } from "@/hooks/useScheduledRunNotifications";
 import type { ChatScrollPosition } from "@/lib/chat-scroll-position";
-import { clearDraft } from "@/lib/draft-store";
+import { clearDraft, flushDrafts } from "@/lib/draft-store";
 import { movePanelTab, orderPanelTabs } from "@/lib/panel-tab-order";
 import { TabBar, type Tab } from "./TabBar";
 import { LazyTerminalPanel as TerminalPanel, preloadTerminalPanel } from "./LazyTerminalPanel";
@@ -47,6 +47,8 @@ import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useMenuNavigation } from "@/hooks/useMenuNavigation";
 import { APP_PREF_KEYS, getPref, getPrefBool, getPrefJson, onRemotePref, setPref } from "@/lib/app-prefs";
+import { activeId, integratedRemote, instanceUrl, scopedKey } from "@/lib/workspace-scope";
+import { WorkspaceBadge } from "./WorkspaceGroups";
 import { syncRemotePreferences } from "@/lib/remote-preferences";
 import { useViewportHeight } from "@/hooks/useViewportHeight";
 import { useResizablePanel } from "@/hooks/useResizablePanel";
@@ -160,7 +162,7 @@ export function AppShell() {
   const searchParams = useSearchParams();
   const [desktopMode] = useState(() => isTauriDesktop());
   // Remote windows persist their own tabs and sessions, but have no native file access.
-  const [remoteWindow] = useState(() => typeof window !== "undefined" && !!window.__PI_REMOTE_WORKSPACE__);
+  const [remoteWindow] = useState(() => integratedRemote || (typeof window !== "undefined" && !!window.__PI_REMOTE_WORKSPACE__));
   const desktopWorkspace = desktopMode || remoteWindow;
   const autoOpenArtifacts = useServerSwitch(desktopMode ? "/api/artifacts/settings?setting=autoOpen" : null, false);
   const [persistedWorkspace] = useState(() => (
@@ -175,7 +177,7 @@ export function AppShell() {
   useTheme();
   useFonts();
   useEffect(() => {
-    if (!desktopMode) return syncRemotePreferences();
+    if (!desktopMode && !integratedRemote) return syncRemotePreferences();
   }, [desktopMode]);
   const { locale, t: translate } = useI18n();
   const isMobile = useIsMobile();
@@ -288,11 +290,14 @@ export function AppShell() {
   );
   const [runningSessionIds, setRunningSessionIds] = useState<Set<string>>(() => new Set());
   const handleRunningSessionIdsChange = useCallback((ids: Set<string>) => {
+    if (desktopWorkspace) {
+      try { sessionStorage.setItem(scopedKey("pi-background-running", activeId), JSON.stringify([...ids])); } catch { /* optional */ }
+    }
     setRunningSessionIds((previous) => {
       if (previous.size === ids.size && [...ids].every((id) => previous.has(id))) return previous;
       return ids;
     });
-  }, []);
+  }, [desktopWorkspace]);
   // The temporary id distinguishes consecutive fresh composers in one cwd.
   const [newSessionCwd, setNewSessionCwd] = useState<string | null>(null);
   const [newSessionDraftId, setNewSessionDraftId] = useState("initial");
@@ -1055,7 +1060,13 @@ export function AppShell() {
         // The sidebar will notify us when it adopts this cwd. Avoid remounting
         // the just-created empty chat during that initial synchronization.
         suppressCwdBumpRef.current = true;
-        const draftId = `initial:${requestedCwd}`;
+        let draftId = `initial:${requestedCwd}`;
+        if (desktopWorkspace) {
+          try {
+            const saved = JSON.parse(sessionStorage.getItem(scopedKey("pi-fresh-draft")) ?? "null");
+            if (saved?.cwd === data.cwd && typeof saved.id === "string") draftId = saved.id;
+          } catch { /* optional */ }
+        }
         setNewSessionDraftId(draftId);
         activeNewSessionDraftKeyRef.current = `new:${draftId}:${data.cwd}`;
         setNewSessionCwd(data.cwd);
@@ -1076,7 +1087,7 @@ export function AppShell() {
       });
 
     return () => controller.abort();
-  }, [initialNavigation, router]);
+  }, [initialNavigation, router, desktopWorkspace]);
 
   // Restore the workspace's last open session after switching to it. Called
   // from handleCwdChange once the outgoing context has been reset. The session
@@ -2062,6 +2073,13 @@ export function AppShell() {
       `/api/sessions/${encodeURIComponent(selectedSession.id)}/export?inline=1`,
       window.location.origin,
     ).href;
+    if (integratedRemote) {
+      const a = document.createElement("a");
+      a.href = instanceUrl(new URL(exportUrl).pathname);
+      a.download = selectedSession.id + ".html";
+      a.click();
+      return;
+    }
     void import("@/lib/desktop-native").then(({ openExternal }) => {
       void openExternal(exportUrl).catch((error) => {
         console.error("Failed to open full history:", error);
@@ -2077,6 +2095,19 @@ export function AppShell() {
   useLayoutEffect(() => {
     activeNewSessionDraftKeyRef.current = newSessionDraftKey;
   }, [newSessionDraftKey]);
+  useEffect(() => {
+    if (!desktopWorkspace) return;
+    const save = () => {
+      flushDrafts();
+      try {
+        const key = scopedKey("pi-fresh-draft");
+        if (newSessionDraftKey) sessionStorage.setItem(key, JSON.stringify({ cwd: effectiveNewSessionCwd, id: newSessionDraftId }));
+        else if (selectedSession) sessionStorage.removeItem(key);
+      } catch { /* optional */ }
+    };
+    window.addEventListener("pagehide", save);
+    return () => window.removeEventListener("pagehide", save);
+  }, [desktopWorkspace, effectiveNewSessionCwd, newSessionDraftId, newSessionDraftKey, selectedSession]);
   const showChat = selectedSession !== null || effectiveNewSessionCwd !== null;
   const projectTrustCwd = isChatWorkspaceActive
     ? null
@@ -2568,6 +2599,7 @@ export function AppShell() {
           {...windowDrag}
           style={{ display: "flex", alignItems: "center", flexShrink: 0, height: "calc(36px + env(safe-area-inset-top))", paddingTop: "env(safe-area-inset-top)", background: "var(--bg-panel)" }}
         >
+          <WorkspaceBadge />
           {/* Sidebar reopen — while the sidebar (and its own toggle) is hidden.
               A wide-panel split keeps this reachable; the full-width panel covers
               the window, so there the sidebar stays closed until it is restored. */}

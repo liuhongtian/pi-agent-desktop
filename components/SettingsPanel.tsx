@@ -42,8 +42,9 @@ import { McpConfig } from "./McpConfig";
 import { ConfigButton, ConfigDetailNavigationContext, ConfigSwitch, type ConfigDetailNavigation } from "./SettingsUi";
 import { ArtifactsSettingRow, AutoTitleSettingRow } from "./ArtifactsSettingRow";
 import { RemoteAccessSection } from "./RemoteAccessSection";
+import { WorkspaceBadge } from "./WorkspaceGroups";
 import { RemoteWorkspaceSection } from "./RemoteWorkspaceSection";
-import { isTauriDesktop } from "@/lib/desktop-updater";
+import { isDesktopHost } from "@/lib/desktop-updater";
 import { RelaySection } from "./RelaySection";
 import { NetworkProxySection } from "./NetworkProxySection";
 import { TelemetrySettingsSection } from "./TelemetrySettingsSection";
@@ -315,6 +316,7 @@ function GeneralSettings({
   const [logoutError, setLogoutError] = useState("");
 
   useEffect(() => {
+    if (isDesktopHost()) return;
     void fetch("/api/web-auth")
       .then((response) => response.ok ? response.json() : null)
       .then((data: { enabled?: boolean } | null) => setWebAuthEnabled(data?.enabled === true))
@@ -588,7 +590,7 @@ export function SettingsPanel({
   onProjectTrustChanged,
 }: Props) {
   const { t } = useI18n();
-  const desktop = isTauriDesktop();
+  const desktop = isDesktopHost();
   const initialSection = !desktop && requestedSection === "remote-workspaces" ? "general" : requestedSection;
   const [section, setSection] = useState<SettingsSection>(initialSection);
   const [mountedSections, setMountedSections] = useState<ReadonlySet<SettingsSection>>(
@@ -698,6 +700,9 @@ export function SettingsPanel({
       data-phone-level={isPhone ? phone.level : undefined}
       className="settings-section-host"
     >
+      {desktop && (["appearance", "phrases", "remote-workspaces"].includes(id)
+        ? <div className="workspace-badge">{t("remoteWorkspace.shared")}</div>
+        : <WorkspaceBadge />)}
       {content}
     </div>
   ) : null;

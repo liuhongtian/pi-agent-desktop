@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { formatAttachmentSize } from "@/lib/chat-attachments";
 import { revealItemInDirNative } from "@/lib/desktop-native";
-import { isTauriDesktop } from "@/lib/desktop-updater";
+import { isTauriDesktop } from "@/lib/desktop-native";
 
 export interface SavedFileInfo {
   path: string;

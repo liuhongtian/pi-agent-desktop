@@ -11,7 +11,7 @@ import { getFileDirectory } from "@/lib/file-paths";
 import { showMenu } from "@/hooks/useFileContextMenu";
 import { useResizablePanel } from "@/hooks/useResizablePanel";
 import { openPathNative, revealItemInDirNative } from "@/lib/desktop-native";
-import { isTauriDesktop } from "@/lib/desktop-updater";
+import { isTauriDesktop } from "@/lib/desktop-native";
 import { getDesktopPlatform } from "@/lib/desktop-window";
 import { revealLabelKey } from "@/lib/file-context-menu";
 import { AppSelect } from "../AppSelect";

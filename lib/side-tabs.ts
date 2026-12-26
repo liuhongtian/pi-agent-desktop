@@ -4,7 +4,8 @@
  * opened beside, so switching sessions shows only that session's side chats
  * and returning (or reloading) brings them back.
  */
-export const SIDE_TABS_KEY = "pi-web:side-tabs";
+import { scopedKey } from "./workspace-scope.ts";
+export const SIDE_TABS_KEY = scopedKey("pi-web:side-tabs");
 
 export interface SideTab {
   sessionId: string;

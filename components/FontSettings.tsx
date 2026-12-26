@@ -5,7 +5,8 @@ import { useFonts } from "@/hooks/useFonts";
 import { useI18n } from "@/hooks/useI18n";
 import { DEFAULT_FONTS, isFontFamily, MONO_FONT_OPTIONS, UI_FONT_OPTIONS } from "@/lib/font-preferences";
 import { isImeComposing } from "@/lib/ime";
-import { isTauriDesktop, listInstalledFontsNative } from "@/lib/desktop-native";
+import { isDesktopHost } from "@/lib/desktop-updater";
+import { listInstalledFontsNative } from "@/lib/desktop-native";
 import { installedFontLabel, type InstalledFont } from "@/lib/installed-fonts";
 import { AppSelect } from "./AppSelect";
 import { ConfigButton } from "./SettingsUi";
@@ -72,7 +73,7 @@ export function FontSettings() {
   const [fontListError, setFontListError] = useState(false);
   const [reload, setReload] = useState(0);
   useEffect(() => {
-    if (!isTauriDesktop()) return;
+    if (!isDesktopHost()) return;
     let active = true;
     listInstalledFontsNative().then((fonts) => {
       if (active) { setInstalled(fonts); setFontListError(false); }

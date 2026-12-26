@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { integratedRemote } from "./workspace-scope";
 import { relaunchAppNative } from "@/lib/desktop-native";
 
 export type DesktopConnectionState = "online" | "offline" | "checking";
@@ -92,7 +93,7 @@ export function useDesktopConnection(enabled = true): {
         return;
       }
 
-      if (window.__PI_REMOTE_WORKSPACE__) {
+      if (integratedRemote || window.__PI_REMOTE_WORKSPACE__) {
         setState("offline");
         schedule();
         return;

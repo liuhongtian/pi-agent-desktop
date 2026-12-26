@@ -5,6 +5,8 @@
  * choice even if the local server port / origin changes.
  */
 
+import { scopedKey } from "./workspace-scope.ts";
+
 export const APP_PREF_KEYS = {
   remoteWorkspaces: "pi-web:remote-workspaces",
   theme: "pi-theme",
@@ -75,6 +77,16 @@ export const APP_PREF_KEYS = {
 } as const;
 
 export type AppPrefKey = (typeof APP_PREF_KEYS)[keyof typeof APP_PREF_KEYS];
+const partitioned = new Set<AppPrefKey>([
+  APP_PREF_KEYS.workspace, APP_PREF_KEYS.chatDrafts, APP_PREF_KEYS.unreadSessionIds,
+  APP_PREF_KEYS.archivedProjects, APP_PREF_KEYS.archivedChats, APP_PREF_KEYS.archivedSessions,
+  APP_PREF_KEYS.collapsedProjects, APP_PREF_KEYS.expandedProjects, APP_PREF_KEYS.collapsedChats,
+  APP_PREF_KEYS.expandedSubagentRows, APP_PREF_KEYS.collapsedProjectsSection,
+  APP_PREF_KEYS.collapsedPinnedProjectsSection, APP_PREF_KEYS.chatSessionPages,
+  APP_PREF_KEYS.pinnedChats, APP_PREF_KEYS.pinnedProjects, APP_PREF_KEYS.pinnedSessions,
+  APP_PREF_KEYS.tasksCalendarHidden, APP_PREF_KEYS.archiveExpanded,
+]);
+const storageKey = (key: AppPrefKey) => partitioned.has(key) ? scopedKey(key) : key;
 
 const writes = new Set<(key: AppPrefKey, value: string) => void>();
 const remoteListeners = new Set<(key: AppPrefKey) => void>();
@@ -103,7 +115,7 @@ export function getPref(key: AppPrefKey): string | null {
   if (typeof window === "undefined") return null;
   if (remoteValues.has(key)) return remoteValues.get(key)!;
   try {
-    return window.localStorage.getItem(key);
+    return window.localStorage.getItem(storageKey(key));
   } catch {
     return null;
   }
@@ -113,7 +125,7 @@ export function setPref(key: AppPrefKey, value: string): void {
   if (typeof window === "undefined") return;
   if (remoteValues.has(key)) remoteValues.set(key, value);
   try {
-    window.localStorage.setItem(key, value);
+    window.localStorage.setItem(storageKey(key), value);
   } catch {
     // private mode / quota
   }
@@ -123,7 +135,7 @@ export function setPref(key: AppPrefKey, value: string): void {
 export function removePref(key: AppPrefKey): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.removeItem(key);
+    window.localStorage.removeItem(storageKey(key));
   } catch {
     // ignore
   }

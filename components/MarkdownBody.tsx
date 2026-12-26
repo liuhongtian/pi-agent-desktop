@@ -23,7 +23,7 @@ import { htmlPreviewKind } from "@/lib/html-preview";
 import { ArtifactCard } from "./ArtifactCard";
 import { ARTIFACT_FENCE_LANG, decodeArtifactFence, encodeArtifactsForMarkdown } from "@/lib/artifacts";
 import { handleExternalLinkClick, openPathNative } from "@/lib/desktop-native";
-import { isTauriDesktop } from "@/lib/desktop-updater";
+import { isTauriDesktop } from "@/lib/desktop-native";
 
 const MarkdownLinkContext = createContext(false);
 

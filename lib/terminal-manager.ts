@@ -95,6 +95,15 @@ function scheduleCleanup(id: string, record: TerminalRecord): void {
   record.cleanupTimer.unref?.();
 }
 
+// A workspace switch detaches the stream, but the tab still owns its shell.
+export function renewTerminalLease(id: string) {
+  const record = registry().get(id);
+  if (!record || record.exited || record.listeners.size || !record.cleanupTimer) return;
+  clearTimeout(record.cleanupTimer);
+  record.cleanupTimer = null;
+  scheduleCleanup(id, record);
+}
+
 function dimension(value: number, fallback: number): number {
   return Math.min(1000, Math.max(2, Number.isFinite(value) ? Math.floor(value) : fallback));
 }

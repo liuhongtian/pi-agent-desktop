@@ -1,6 +1,6 @@
 # Pi 服务端部署记录与操作手册（内网 NUC6 与公网 FRP）
 
-部署日期为 2026-12-23。内网主机 `ubuntu-nuc6` 与公网主机 `hcss-ecs-f0aa` 已完成部署。**DNS 泛解析已生效，公网 8443 与 STCP 链路实测通过。Let’s Encrypt 公信证书与续期检查已启用，尚需创建正式账号并验收。** 第 1 至 3 节记录内网服务及管理方法，第 4 至 6 节记录公网变更、待办及回退。
+部署日期为 2026-12-23。内网主机 `ubuntu-nuc6` 与公网主机 `hcss-ecs-f0aa` 已完成部署。**DNS 泛解析已生效，公网 8443 与 STCP 链路实测通过。Let’s Encrypt 公信证书与续期检查已启用，正式账号及最近一次联调见第 8 节。** 第 1 至 3 节记录内网服务及管理方法，第 4 至 6 节记录公网变更、待办及回退。
 
 ## 1. 本次部署内容
 
@@ -222,3 +222,35 @@ sudo systemctl is-active frps
 - 原系统 `/usr/local/etc/frpc.toml` 检查时权限为 0664，含认证信息。请核查本机其他账号的读取权限，在确认原服务运行身份后收紧权限，必要时协调轮换 token。本次未修改该文件。
 - 管理服务可控制 Docker，管理链接仅供管理员使用。工作区能执行终端命令，独立网桥不能默认阻断内网访问。正式开放前先做 VLAN 或出站访问限制，默认保持自助注册关闭，限制可信用户范围。不要开放 30880、30883、30884、30885、8080、8081、30141 或 Docker API。
 - 其他说明见 [FRP 方案](tenant-frp.md)、[多用户部署](tenant-deployment.md) 和 [企业管理](tenant-enterprise.md)。
+
+## 8. 2026-12-26 单窗口工作区升级
+
+### 版本与变更
+
+- 本地从 `remote-workspace` 工作树构建，基线 `28d88d64` 加当时未提交的单窗口改造。Windows 使用 `npm run desktop:build -- --bundles nsis`，版本沿用 0.9.4。安装包 `Pi Agent_0.9.4_x64-setup.exe` 为本地未签名构建，大小 53,512,478 字节，SHA-256 为 `4814DD40BCC2F05E54D2C99D8D76E6D81FF60460D9DD9F6719F12E6B742ABCFB`。
+- 在 Windows 上通过 Docker 构建 Linux 应用、管理服务及网关，传输后校验 SHA-256。与上一版的 package.json 和 package-lock.json 校验值一致。NUC6 复用 `pi-tenant-runtime:preferences-20261224` 的 Node、运行依赖和五个默认扩展，替换完整的应用构建目录。新版运行镜像校验过五个扩展及 CLI。应用 BUILD_ID 为 `7vD7UkFL77no4a0Dys1UZ`。
+- 部署目录 `/opt/pi-tenants/deploy/tenants`。升级前检查三个账号，运行中任务、等待输入、子代理及终端均为 0。停止 admin 后备份，切换 runtime、admin、gateway 三个镜像的 local 标签，再执行 `docker compose up -d --no-build --pull never --wait`。管理服务自动重建三个实例，继续挂载原有卷。frpc 保持运行，公网服务器和证书未变更。管理链接可能随重建更新，请按第 3 节重新获取。
+- 正式环境仍为普通密码模式。三个账号的公网 HTTPS 登录、偏好、常用语、背景、跨账号拒绝及退出验证通过。Windows 打包服务配合无头 Edge 和模拟 Tauri 桥接验证了本地与远程切换。使用本人账号完成远程终端事件流、续租、上传下载内容比对，已清理测试文件。两个独立浏览器环境读取的偏好、常用语和背景一致。未改写正式用户偏好，未调用付费模型。
+- 使用相同镜像在独立临时 Compose 项目运行 `e2e/tenant-enterprise.mjs`。模拟 IdP 和模型服务，设备授权、共享 Skills 和 MCP、模型请求成功及超额 429、注销后拒绝均通过。测试项目和临时卷已清理，不代表接入了正式企业 IdP。
+
+### 备份和回退
+
+更新包留在 NUC6 的 `/opt/pi-tenants/unified-20261226/`。其中 `state.tar.gz.gpg` 是此次停机期间加密的部署配置、状态卷和三个用户的六个数据卷。已成功解密并列出归档目录，未做恢复演练。密钥位于 `/root/pi-tenants-unified-20261226.key`，归档与密钥权限均为 0600。请将密钥与备份分开保管并在异机留存副本。
+
+以下回退会中断全部实例。先确认无活动任务及终端，备份当前状态，逐个检查目标标签仍在。此过程不覆盖用户卷。
+
+```bash
+cd /opt/pi-tenants/deploy/tenants
+set -e
+for service in runtime admin gateway; do
+  docker image inspect "pi-tenant-$service:pre-unified-20261226" >/dev/null
+done
+docker compose stop admin
+for service in runtime admin gateway; do
+  docker tag "pi-tenant-$service:pre-unified-20261226" "pi-tenant-$service:local"
+done
+docker compose up -d --no-build --pull never --wait
+docker compose exec -T admin node scripts/tenants.mjs status
+```
+
+如需重新切回本次版本，将命令中的 `pre-unified-20261226` 换为 `unified-20261226`。回退后应再次检查公网登录和三个用户实例的健康状态。

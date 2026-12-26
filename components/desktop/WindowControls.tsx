@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { isTauriDesktop } from "@/lib/desktop-updater";
+import { isDesktopHost } from "@/lib/desktop-updater";
 import {
   closeWindow,
   isWindowMaximized,
@@ -26,7 +26,7 @@ export function WindowControls() {
   const drawsOwnControls = isDesktop && !isMacOS;
 
   useEffect(() => {
-    if (!isTauriDesktop() || !drawsOwnControls) return;
+    if (!isDesktopHost() || !drawsOwnControls) return;
 
     const refresh = () => { void isWindowMaximized().then(setMaximized); };
     refresh();

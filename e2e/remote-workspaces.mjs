@@ -39,13 +39,18 @@ try {
         window.calls.push({ command, args });
       } };
     });
+    let saved;
     await page.route("**/*", route => {
       const path = new URL(route.request().url()).pathname;
-      if (path === "/api/desktop/remote-probe") {
+      if (path === "/api/workspaces") {
         assert.equal(route.request().headers()["x-pi-desktop-token"], "t".repeat(48));
+        const body = route.request().postDataJSON();
+        if (body.action === "save") saved = body.items;
+        if (body.action === "select") assert.equal(body.id, saved[0].id);
         return route.fulfill({ json: { ok: true } });
       }
       if (path === "/app.js") return route.fulfill({ contentType: "text/javascript; charset=utf-8", body: outputFiles[0].text });
+      if (path.startsWith("/workspaces/")) return route.fulfill({ contentType: "text/html", body: "Workspace" });
       if (path !== "/") return route.abort();
       return route.fulfill({ contentType: "text/html; charset=utf-8", body: '<style>' + css + '</style><div id="root"></div><script src="/app.js"></script>' });
     });
@@ -58,19 +63,22 @@ try {
     await page.getByRole("alert").waitFor();
     await page.getByLabel("Server address").fill("https://pi.example/");
     await button("Save connection").click();
+    await button("Connect").waitFor();
     await page.reload();
     if (width <= 640) await button("Remote workspaces").click();
-    await button("Connect").click();
-    await page.waitForFunction(() => window.calls.some(call => call.command === "open_remote_workspace"));
-    const { command, args } = await page.evaluate(() => window.calls.find(call => call.command === "open_remote_workspace"));
-    assert.equal(command, "open_remote_workspace");
+    const [args] = saved;
     assert.equal(args.name, "Work");
     assert.equal(args.origin, "https://pi.example");
     assert.match(args.id, /^[a-f0-9]{32}$/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await button("Connect").click();
+    await page.waitForURL("https://desktop.test/workspaces/" + args.id);
+    await page.goto("https://desktop.test/");
+    if (width <= 640) await button("Remote workspaces").click();
     await button("Remove").click();
     await button("Remove").click();
-    assert.equal(await button("Connect").count(), 0);
+    await button("Connect").waitFor({ state: "detached" });
+    assert.equal(saved.length, 0);
     await page.close();
     console.log("Remote settings passed at", width);
   }

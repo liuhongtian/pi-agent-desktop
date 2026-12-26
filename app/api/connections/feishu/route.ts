@@ -1,4 +1,4 @@
-import { isLocalRequest } from "@/lib/remote-access";
+import { hasInstanceAccess } from "@/lib/tenant-access";
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import { connectionProject } from "@/lib/connection-project";
 import { feishuStatus, startFeishu, stopFeishu } from "@/lib/feishu-bridge";
@@ -8,7 +8,7 @@ function failure(status: number) {
 }
 
 export async function GET(req: Request) {
-  if (!isApiRequestAllowed(req) || !isLocalRequest(req)) return failure(403);
+  if (!isApiRequestAllowed(req) || !hasInstanceAccess(req)) return failure(403);
   try {
     return Response.json(await feishuStatus(), { headers: { "Cache-Control": "no-store" } });
   } catch {
@@ -17,7 +17,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  if (!isApiRequestAllowed(req) || !isLocalRequest(req)) return failure(403);
+  if (!isApiRequestAllowed(req) || !hasInstanceAccess(req)) return failure(403);
   if (!hasJsonContentType(req)) return failure(415);
   try {
     const body = await req.json().catch(() => null);

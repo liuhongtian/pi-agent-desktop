@@ -23,6 +23,8 @@ export function isTauriDesktop(): boolean {
   return typeof window !== "undefined" && !window.__PI_REMOTE_WORKSPACE__ && Boolean(window.__TAURI_INTERNALS__);
 }
 
+export const isDesktopHost = isTauriDesktop;
+
 /**
  * The proxy the server uses (Settings › General › Network proxy, or the
  * environment), so the updater's own HTTP client goes the same way. The Tauri

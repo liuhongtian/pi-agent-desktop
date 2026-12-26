@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { copyText } from "@/lib/clipboard";
-import { isTauriDesktop } from "@/lib/desktop-updater";
+import { isTauriDesktop } from "@/lib/desktop-native";
 import {
   disablePushOnThisDevice,
   enablePushOnThisDevice,

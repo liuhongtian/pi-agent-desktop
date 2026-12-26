@@ -33,7 +33,8 @@ const drafts = new Map<string, ChatDraft>();
 const MAX_PERSISTED_IMAGE_BYTES = 400_000; // approx decoded size via base64 length
 const MAX_PERSISTED_DRAFTS = 40;
 
-const STORAGE_PREFIX = "pi-chat-draft-v2:";
+import { scopedKey } from "./workspace-scope.ts";
+const STORAGE_PREFIX = scopedKey("pi-chat-draft-v2:");
 const pending = new Set<string>();
 let migrated = false;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
@@ -74,7 +75,7 @@ function migrateDrafts(storage: Storage): void {
       if (typeof draft?.value !== "string" || !Array.isArray(draft.images) || storage.getItem(target) !== null) continue;
       storage.setItem(target, JSON.stringify({ ...storedFields(draft), at: ++at }));
     }
-    storage.removeItem(APP_PREF_KEYS.chatDrafts);
+    storage.removeItem(scopedKey(APP_PREF_KEYS.chatDrafts));
   }
   migrated = true;
 }
@@ -96,35 +97,39 @@ function schedulePersist(key: string): void {
   pending.delete(key);
   pending.add(key);
   if (persistTimer) clearTimeout(persistTimer);
-  persistTimer = setTimeout(() => {
-    persistTimer = null;
-    try {
-      const storage = window.localStorage;
-      migrateDrafts(storage);
-      const now = Date.now();
-      const count = pending.size;
-      let index = 0;
-      for (const changed of pending) {
-        const draft = drafts.get(changed);
-        const target = STORAGE_PREFIX + changed;
-        try {
-          if (draft) {
-            // Preserve edit order within a single debounced batch.
-            const at = now + index++ / count;
-            storage.setItem(target, JSON.stringify({ ...storedFields(draft), at }));
-          } else {
-            storage.removeItem(target);
-          }
-          pending.delete(changed);
-        } catch {
-          // Retry this key on the next save; other drafts can still fit.
+  persistTimer = setTimeout(flushDrafts, 250);
+}
+
+export function flushDrafts() {
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = null;
+  if (!pending.size) return;
+  try {
+    const storage = window.localStorage;
+    migrateDrafts(storage);
+    const now = Date.now();
+    const count = pending.size;
+    let index = 0;
+    for (const changed of pending) {
+      const draft = drafts.get(changed);
+      const target = STORAGE_PREFIX + changed;
+      try {
+        if (draft) {
+          // Preserve edit order within a single debounced batch.
+          const at = now + index++ / count;
+          storage.setItem(target, JSON.stringify({ ...storedFields(draft), at }));
+        } else {
+          storage.removeItem(target);
         }
+        pending.delete(changed);
+      } catch {
+        // Retry this key on the next save; other drafts can still fit.
       }
-      trimStoredDrafts(storage);
-    } catch {
-      // Storage may be full or unavailable. Keep unsaved edits in memory.
     }
-  }, 250);
+    trimStoredDrafts(storage);
+  } catch {
+    // Storage may be full or unavailable. Keep unsaved edits in memory.
+  }
 }
 
 export function getDraft(key: string): ChatDraft | null {

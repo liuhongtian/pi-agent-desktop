@@ -19,7 +19,8 @@
  * Legacy values are a bare session id; current values are a small JSON object.
  */
 
-const STORAGE_KEY = "pi-web:tab-open-session";
+import { scopedKey } from "./workspace-scope.ts";
+const STORAGE_KEY = scopedKey("pi-web:tab-open-session");
 
 interface StorageLike {
   getItem(key: string): string | null;

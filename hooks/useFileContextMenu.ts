@@ -7,7 +7,7 @@ import { copyText } from "@/lib/clipboard";
 import { canUseNativeMenu, showNativeMenu } from "@/lib/desktop-menu";
 import { openDomMenu } from "@/lib/dom-menu-store";
 import type { NativeMenuEntry } from "@/lib/desktop-menu-model";
-import { isTauriDesktop } from "@/lib/desktop-updater";
+import { isTauriDesktop } from "@/lib/desktop-native";
 import {
   listAppsForFileNative,
   openPathWithNative,

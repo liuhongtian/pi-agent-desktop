@@ -62,7 +62,7 @@ export function ssoHandler({dir,accounts,oidc,request = fetch,keys = createRemot
     const session = sessions.get(token);
     const valid = session?.host === host && session.password === password;
     const authenticated = valid && session.active === true;
-    if (req.url === "/status") return json(res,200,{enabled:true,authenticated});
+    if (req.url === "/status") return json(res,200,{enabled:true,authenticated,sso:true});
     if (req.url === "/logout") {
       if (valid) { sessions.delete(token); audit(dir,name,"sso.logout"); }
       res.setHeader("Set-Cookie",cookie("",0));

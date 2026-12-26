@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { APP_PREF_KEYS } from "@/lib/app-prefs";
-import { isTauriDesktop } from "@/lib/desktop-updater";
+import { hasPreferenceStorage } from "@/lib/preference-storage";
 import { isPhraseList, type Phrase } from "@/lib/phrases";
 
 type State = { items: Phrase[]; status: "initial" | "loading" | "ready" | "saving" | "loadError" | "saveError" };
@@ -20,7 +20,7 @@ export async function loadPhrases() {
   publish("loading");
   try {
     let items: unknown;
-    if (isTauriDesktop()) {
+    if (await hasPreferenceStorage()) {
       const response = await fetch("/api/phrases", { cache: "no-store", signal: AbortSignal.timeout(10000) });
       if (!response.ok) throw new Error();
       items = await response.json();
@@ -39,7 +39,7 @@ export async function savePhrases(items: Phrase[]) {
   publish("saving");
   try {
     const body = JSON.stringify(items);
-    if (isTauriDesktop()) {
+    if (await hasPreferenceStorage()) {
       const response = await fetch("/api/phrases", {
         method: "PUT", headers: { "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(10000),
       });

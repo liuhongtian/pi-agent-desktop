@@ -12523,3 +12523,52 @@ html.dark .artifacts-thumb[data-tone="data"] { --tone: #4fc1d6; }
   .tenant-admin .ta-actions { justify-content: flex-start; flex-wrap: wrap; }
   .tenant-admin main { padding-top: 22px; }
 }
+
+/* Main desktop window. Each connection owns its own document and session tree. */
+.workspace-groups { max-height: 26vh; overflow-y: auto; }
+.workspace-row, .workspace-current, .workspace-badge, .workspace-link, .workspace-links button {
+  font-size: 13px; color: var(--text-muted); min-width: 0;
+}
+.workspace-row { display: flex; align-items: center; gap: 4px; padding: 0 8px; }
+.workspace-row button, .workspace-current, .workspace-link, .workspace-links button {
+  cursor: pointer; padding: 6px; text-align: left; border-radius: 7px;
+}
+.workspace-name, .workspace-current, .workspace-links button, .workspace-badge {
+  white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
+}
+.workspace-name { flex: 1; }
+.workspace-links { padding-left: 24px; }
+.workspace-current, .workspace-links button { display: block; width: 100%; }
+.workspace-row button, .workspace-current, .workspace-link, .workspace-links button, .workspace-login form button {
+  background: transparent; border: 0; color: inherit; font: inherit;
+}
+.workspace-row { border-radius: 7px; }
+.workspace-row > span { color: var(--accent); font-size: 11px; }
+.workspace-row:hover, .workspace-current, .workspace-links button:hover, .workspace-login form button {
+  background: var(--bg-hover); color: var(--text);
+}
+.workspace-current { padding-inline: 14px; font-weight: 600; }
+.workspace-badge { max-width: 22%; margin-inline: 8px; }
+.session-sidebar-header:has(.workspace-groups) { max-height: 72%; overflow-y: auto; }
+.session-sidebar-header:has(.workspace-groups[data-folded=true]) .workspace-current ~ *,
+.session-sidebar-header:has(.workspace-groups[data-folded=true]) ~ * { display: none !important; }
+.workspace-login { display: grid; place-items: center; height: 100dvh; overflow: auto; }
+.workspace-login form {
+  display: grid; gap: 14px; width: min(92vw, 390px); padding: 24px;
+  border: 1px solid var(--border); border-radius: 16px; background: var(--bg-panel); overflow-wrap: anywhere;
+}
+.workspace-login form button { padding: 10px; border-radius: 8px; cursor: pointer; }
+.workspace-login form button:first-of-type { background: var(--accent); color: var(--accent-contrast); }
+.workspace-login form button:hover { filter: brightness(.94); }
+.workspace-login form button:disabled { opacity: .55; cursor: wait; }
+.workspace-login form h2 { margin: 0; font-weight: 600; font-size: 18px; }
+.workspace-login form > span { color: var(--text-muted); }
+.workspace-login form input { min-width: 0; width: 100%; }
+.workspace-login a { text-decoration: underline; }
+.workspace-login [role=alert] { color: var(--error, #c43f3f); }
+
+.workspace-login-controls { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: flex-end; min-height: 32px; }
+.settings-section-host > .workspace-badge { display: block; max-width: 90%; margin: 6px 0; }
+
+.workspace-links summary { cursor: pointer; font-size: 13px; padding: 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.workspace-links details details, .workspace-links details button { padding-inline-start: 14px; }

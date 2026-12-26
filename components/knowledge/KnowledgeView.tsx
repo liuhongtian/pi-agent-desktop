@@ -1,4 +1,5 @@
 "use client";
+import { scopedKey } from "../../lib/workspace-scope";
 
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
@@ -57,7 +58,7 @@ export function KnowledgeView({ defaultCwd, onBrowseFolder, onOpenPlugins }: Pro
   const [sample, setSample] = useState("");
   const [editing, setEditing] = useState("");
   const [job, setJob] = useState<VisionJob>();
-  const jobKey = "pi-web:knowledge:vision-job";
+  const jobKey = scopedKey("pi-web:knowledge:vision-job");
 
   function configure(base?: KnowledgeBase) {
     setSample("");
@@ -94,7 +95,7 @@ export function KnowledgeView({ defaultCwd, onBrowseFolder, onOpenPlugins }: Pro
       }
     }, 1000);
     return () => { active = false; clearTimeout(timer); };
-  }, [job]);
+  }, [job, jobKey]);
 
   useEffect(() => {
     root.current?.focus({ preventScroll: true });
@@ -108,7 +109,7 @@ export function KnowledgeView({ defaultCwd, onBrowseFolder, onOpenPlugins }: Pro
       .catch((err) => { if (!controller.signal.aborted) setError(asError(err)); })
       .finally(() => { if (!controller.signal.aborted) setBusy(null); });
     return () => controller.abort();
-  }, []);
+  }, [jobKey]);
 
   async function run(action: string, task: () => Promise<void>) {
     if (busy) return;

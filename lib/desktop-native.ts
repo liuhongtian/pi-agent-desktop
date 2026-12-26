@@ -1,4 +1,5 @@
-import { isTauriDesktop } from "@/lib/desktop-updater";
+import { isDesktopHost } from "@/lib/desktop-updater";
+import { integratedRemote, instanceUrl } from "./workspace-scope";
 import type { RemoteWorkspace } from "@/lib/remote-workspaces";
 import { normalizeInstalledFonts, type InstalledFont } from "@/lib/installed-fonts";
 import {
@@ -32,7 +33,7 @@ function asPathArray(selection: string | string[] | null): string[] {
 let desktopApiTokenPromise: Promise<string> | null = null;
 
 async function getDesktopApiToken(): Promise<string> {
-  if (!isTauriDesktop()) {
+  if (!isDesktopHost()) {
     throw new Error("Desktop filesystem authorization is only available in the desktop app.");
   }
   if (!desktopApiTokenPromise) {
@@ -52,7 +53,7 @@ async function getDesktopApiToken(): Promise<string> {
   return desktopApiTokenPromise;
 }
 
-async function desktopApiHeaders(initial?: HeadersInit): Promise<Headers> {
+export async function desktopApiHeaders(initial?: HeadersInit): Promise<Headers> {
   const headers = new Headers(initial);
   headers.set(DESKTOP_API_TOKEN_HEADER, await getDesktopApiToken());
   return headers;
@@ -74,7 +75,7 @@ export async function openRemoteWorkspace({ id, origin, name }: RemoteWorkspace)
 }
 
 export async function listInstalledFontsNative(): Promise<InstalledFont[]> {
-  if (!isTauriDesktop()) throw new Error("Installed fonts are only available in the desktop app.");
+  if (!isDesktopHost()) throw new Error("Installed fonts are only available in the desktop app.");
   const response = await fetch("/api/desktop/fonts", { headers: await desktopApiHeaders(), cache: "no-store" });
   if (!response.ok) throw new Error("Could not read installed fonts");
   const data = await response.json();
@@ -171,7 +172,7 @@ export async function openExternal(url: string): Promise<void> {
   const trimmed = url.trim();
   if (!trimmed) return;
 
-  if (!isTauriDesktop()) {
+  if (!isDesktopHost()) {
     window.open(trimmed, "_blank", "noopener,noreferrer");
     return;
   }
@@ -243,7 +244,7 @@ export async function selectApplicationNative(): Promise<string | null> {
 
 function triggerBrowserDownload(url: string, fileName?: string): void {
   const anchor = document.createElement("a");
-  anchor.href = url;
+  anchor.href = instanceUrl(url);
   if (fileName) anchor.download = fileName;
   anchor.rel = "noopener noreferrer";
   document.body.appendChild(anchor);
@@ -390,7 +391,7 @@ export function handleExternalLinkClick(
   },
   url: string | undefined | null,
 ): void {
-  if (!url || !isTauriDesktop()) return;
+  if (!url || !isDesktopHost()) return;
   if (event.defaultPrevented || event.button !== 0) return;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
@@ -398,34 +399,34 @@ export function handleExternalLinkClick(
 }
 
 export async function setCloseQuitsNative(quit: boolean): Promise<void> {
-  if (!isTauriDesktop()) return;
+  if (!isDesktopHost()) return;
   const { invoke } = await import("@tauri-apps/api/core");
   await invoke("set_close_quits", { quit });
 }
 
 /** Whether the OS currently launches Pi Agent at login (false in a browser). */
 export async function isAutostartEnabledNative(): Promise<boolean> {
-  if (!isTauriDesktop()) return false;
+  if (!isDesktopHost()) return false;
   const { isEnabled } = await import("@tauri-apps/plugin-autostart");
   return isEnabled();
 }
 
 /** Add or remove the OS launch-at-login entry; rejects if the OS refuses. */
 export async function setAutostartNative(enabled: boolean): Promise<void> {
-  if (!isTauriDesktop()) return;
+  if (!isDesktopHost()) return;
   const { enable, disable } = await import("@tauri-apps/plugin-autostart");
   await (enabled ? enable() : disable());
 }
 
 export async function quitAppNative(): Promise<void> {
-  if (!isTauriDesktop()) return;
+  if (!isDesktopHost()) return;
   const { invoke } = await import("@tauri-apps/api/core");
   await invoke("quit_app");
 }
 
 /** Clear the webview's disk caches; resolves to the bytes freed (0 in a browser). */
 export async function clearAppCacheNative(): Promise<number> {
-  if (!isTauriDesktop()) return 0;
+  if (!isDesktopHost()) return 0;
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<number>("clear_app_cache");
 }
@@ -439,7 +440,7 @@ let desktopReadyReported = false;
  * load event even if this never arrives.
  */
 export async function reportDesktopReadyNative(source: string): Promise<void> {
-  if (desktopReadyReported || !isTauriDesktop()) return;
+  if (desktopReadyReported || !isDesktopHost()) return;
   desktopReadyReported = true;
   try {
     const { invoke } = await import("@tauri-apps/api/core");
@@ -498,4 +499,7 @@ export async function readClipboardImageFileNative(): Promise<File | null> {
   }
 }
 
-export { isTauriDesktop };
+// Native filesystem commands are available only in the local workspace.
+export function isTauriDesktop() {
+  return isDesktopHost() && !integratedRemote;
+}

@@ -1,5 +1,8 @@
 "use client";
 
+import { isDesktopHost } from "@/lib/desktop-updater";
+import { WorkspaceGroups } from "./WorkspaceGroups";
+
 import { Fragment, useEffect, useLayoutEffect, useMemo, useState, useCallback, useRef, useSyncExternalStore, type ReactNode } from "react";
 import type { SessionInfo, SessionWorkspaceKind } from "@/lib/types";
 import { listSessionFamilies, sideChatTitle } from "@/lib/session-family";
@@ -44,7 +47,7 @@ import { startProjectDrag } from "./project-drag";
 import { getProjectDisplayName, getProjectDisplayNames } from "@/lib/project-display";
 import { notifyDesktop } from "@/lib/desktop-notify";
 import { revealItemInDirNative } from "@/lib/desktop-native";
-import { isTauriDesktop } from "@/lib/desktop-updater";
+import { isTauriDesktop } from "@/lib/desktop-native";
 import {
   canUseNativeMenu,
   menuPointBelow,
@@ -2105,6 +2108,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
           </div>
         )}
 
+        {isDesktopHost() && <WorkspaceGroups phrases={phrasePicker} />}
         {/* Reserve the row before the first SSE frame and after logout. */}
         <div className="sidebar-lx-identity" title={lxUsername || undefined} aria-hidden={!lxUsername}>
           {lxUsername ? (
@@ -2142,7 +2146,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
           {t("sidebar.newChat")}
         </button>
 
-        {phrasePicker}
+        {!isDesktopHost() && phrasePicker}
         {onOpenTasks && <TasksSidebarRow active={tasksOpen} runningCount={runningSessionIds.size} onOpen={onOpenTasks} />}
         {onOpenScheduled && <ScheduledSidebarRow active={scheduledOpen} onOpen={onOpenScheduled} />}
         {onOpenArtifacts && <ArtifactsSidebarRow active={artifactsOpen} onOpen={onOpenArtifacts} />}

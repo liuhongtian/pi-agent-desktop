@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { revealItemInDirNative } from "@/lib/desktop-native";
-import { isTauriDesktop } from "@/lib/desktop-updater";
+import { isTauriDesktop } from "@/lib/desktop-native";
 
 export interface ChatAccessState {
   chat: boolean;

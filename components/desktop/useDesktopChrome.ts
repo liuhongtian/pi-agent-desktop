@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { isTauriDesktop } from "@/lib/desktop-updater";
+import { isDesktopHost } from "@/lib/desktop-updater";
 import { getDesktopPlatform, type DesktopPlatform } from "@/lib/desktop-window";
 
 export interface DesktopChrome {
@@ -45,7 +45,7 @@ export function useDesktopChrome(): DesktopChrome {
   const [platform, setPlatform] = useState<DesktopPlatform>(null);
 
   useEffect(() => {
-    if (!isTauriDesktop()) return;
+    if (!isDesktopHost()) return;
     setPlatform(getDesktopPlatform());
   }, []);
 

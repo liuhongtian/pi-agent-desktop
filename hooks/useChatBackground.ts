@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { DEFAULT_BACKGROUND, isChatBackground, type ChatBackground } from "@/lib/chat-background";
-import { isTauriDesktop } from "@/lib/desktop-updater";
+import { hasPreferenceStorage } from "@/lib/preference-storage";
 import { APP_PREF_KEYS, getPrefJson } from "@/lib/app-prefs";
 
 const endpoint = "/api/appearance/chat-background";
@@ -21,7 +21,7 @@ function publish(background: ChatBackground, error = false) {
 async function restore() {
   const before = state;
   try {
-    if (!isTauriDesktop()) {
+    if (!(await hasPreferenceStorage())) {
       const saved = getPrefJson(APP_PREF_KEYS.chatBackground);
       if (isChatBackground(saved)) publish(saved);
       return;
@@ -57,7 +57,7 @@ export async function setChatBackground(background: ChatBackground) {
     pending = undefined;
     try {
       const body = JSON.stringify(next);
-      if (isTauriDesktop()) {
+      if (await hasPreferenceStorage()) {
         const response = await fetch(endpoint, {
           method: "PUT", headers: { "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(10000),
         });
